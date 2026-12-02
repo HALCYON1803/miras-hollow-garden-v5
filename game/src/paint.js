@@ -1554,11 +1554,11 @@ function drawPip(ctx, world, time) {
  * patrols the strip under the beds, between the message line and Pip —
  * the second guard of the garden. He barks at every pest Pip spots and
  * chases the ones Mochi sleeps through (see garden.js: rexBark, rexChase),
- * so he is a rule, not a decoration. He sits at x 555, mid-strip, so his
- * head and body never reach Pip's name on the left — and his name sits
- * above his head, clear of the message line above it. */
+ * so he is a rule, not a decoration. He sits at x 545, mid-strip, so his
+ * head, body and wagging tail never reach Pip's name on the left — and his
+ * name sits above his head, clear of the message line above it. */
 function drawRex(ctx, world, time) {
-  const x = 555;
+  const x = 545;
   const base = 626;
   const wag = Math.sin(time * 3.2) * 0.5;
   const bob = Math.sin(time * 1.6) * 1.5;
@@ -1782,14 +1782,16 @@ function drawTopBar(ctx, world) {
   // The Hollow Bank's box, between the clock and the purse.
   drawBankBox(ctx, world);
   // Coins + dollars: the purse in coin on top, the cash in hand below it —
-  // the weather moved into the subtitle to make room for the dollars.
+  // the weather moved into the subtitle to make room for the dollars. The
+  // dollars wear their "USD" tag, so "$0.50" beside "49c" never reads as
+  // 49c being worth fifty cents.
   ctx.fillStyle = '#ffd94a';
   ctx.font = 'bold 22px sans-serif';
   ctx.textAlign = 'right';
   ctx.fillText(`🪙 ${world.coins}`, 1240, 34);
   ctx.fillStyle = '#7ed957';
-  ctx.font = 'bold 16px sans-serif';
-  ctx.fillText(`💵 ${usdString(world.usdCents)}`, 1240, 58);
+  ctx.font = 'bold 14px sans-serif';
+  ctx.fillText(`💵 USD ${usdString(world.usdCents)}`, 1240, 58);
 }
 
 /** The end-of-day receipt: one gold line, fresh for the first seconds of the

@@ -97,8 +97,24 @@ every ripe bed, marked with a gold ✦.
   no Sell button, leaving two holes in the right column (now every row
   draws its slot, greyed when empty — clicking it is a no-op, sellOne
   returns 0 at x0); and SELL ALL painted over the last seed row's bottom
-  3px (now it starts at PANEL.y + 300, clear of the row that ends at
-  +299). All numbers are unchanged — same coins, USD, grades, ledger.
+  3px (round 4 moved it to PANEL.y + 314, 6px clear of the row that ends
+  at +308 — see the round-4 note below). All numbers are unchanged — same coins, USD, grades, ledger.
+
+- **Polish round 4 (same repo, 02/12 — the user looked at the round-3
+  market shot and called out the VERTICAL spacing: the HARVEST header and
+  the Day 21 line still stuck to the content above them)**: round 3 fixed
+  the panel horizontally but left it cramped vertically — the Day 21 line
+  touched the calendar grid (0px clear) and the HARVEST header plus SELL
+  ALL touched the last seed row (0px / 1px). Every section break in the
+  panel now clears at least 6px, measured from the rendered pixels, not
+  the code: calendar grid → Day 21 line 9px, Day 21 → season line 10px,
+  season → SEED POUCH header 10px, last seed row → HARVEST header 8px
+  (6px to SELL ALL), SELL ALL → first harvest row 6px, last harvest row
+  → ledger 8px. The panel grows to h 518 (bottom 630, 2px clear of the
+  toolbar bar at 632); the room comes from 1px tighter gutters inside
+  sections (seed pitch 23→22, harvest 17→16, ledger 16→14) — row heights
+  and font sizes are unchanged, and all numbers are byte-identical to
+  round 3 (coins 49/173/251/925, USD $0.50/$1.00/$1.00/$5.00, grade S).
 
 ## What changed in V4 (vs V3)
 

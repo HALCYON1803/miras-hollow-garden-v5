@@ -25,7 +25,15 @@ export const PLOT_COUNT = PLOT_COLS * PLOT_ROWS;
 // and the strip under the beds (y 512-632) holds Pip and the message line.
 // The six columns end at x 860, twelve clear pixels before the right panel.
 export const GARDEN = { x: 208, y: 112, plotW: 102, plotH: 94, gapX: 8, gapY: 8 };
-export const PANEL = { x: 872, y: 112, w: 384, h: 504 };
+export const PANEL = { x: 872, y: 112, w: 384, h: 518 };
+// Round 4 — vertical rhythm (measured on the round-3 market shot): the
+// round-3 panel was even HORIZONTALLY but cramped VERTICALLY — the Day 21
+// line touched the calendar grid (0px clear) and the HARVEST header plus
+// SELL ALL touched the last seed row (0px / 1px). Every section break now
+// keeps at least 6px of clear space. The panel grows to h 518 (bottom 630,
+// 2px clear of the toolbar bar at 632); the extra room comes from 1px
+// tighter gutters inside sections (seed pitch 23→22, harvest 17→16, ledger
+// 16→14) — row heights and font sizes are unchanged.
 // Right-panel grid (round 3, measured on the round-2 market shot): every
 // element in the panel shares ONE inner column — left edge PANEL_INNER_X,
 // right edge PANEL_RIGHT — so no section juts past another. Before this,
@@ -43,6 +51,29 @@ export const PANEL_RIGHT = PANEL.x + PANEL.w - PANEL_PAD;
 export const CAL_CELL_W = 48;
 export const CAL_CELL_GAP = 3;
 export const SELL_BTN_W = 60;
+// Round 4 vertical offsets, all relative to PANEL.y — one chain, so no
+// section can drift into the one above it. Text extents (12px sans: top
+// baseline−9, bottom baseline+3; 14px bold: top baseline−10, bottom
+// baseline+3): calendar grid ends +90, Day 21 text +97..+109, season
+// +115..+127, seed header +133..+146, first seed row +155, last seed row
+// ends +308, HARVEST header text +314..+327, SELL ALL +314..+334, first
+// harvest row +340, last harvest row ends +451, ledger lines +457..+511.
+// Every break between sections clears ≥6px; the panel bottom (+518)
+// leaves 7px under the last ledger line.
+export const PANEL_VGAP = 6;
+export const CAL_HEAD_Y = 16;
+export const CAL_GRID_Y = 24;
+export const DAY21_Y = 106;
+export const SEASON_Y = 124;
+export const SEED_HEAD_Y = 143;
+export const SEED_ROW_Y = 155;
+export const SEED_ROW_PITCH = 22;
+export const HARV_HEAD_Y = 324;
+export const SELL_ALL_Y = 314;
+export const HARV_ROW_Y = 340;
+export const HARV_ROW_PITCH = 16;
+export const LEDGER_Y = 466;
+export const LEDGER_PITCH = 14;
 export const TOPBAR = { h: 80 };
 export const RECEIPT = { y: 82, h: 26 };
 export const TOOLBAR = { y: 632, h: 72 };

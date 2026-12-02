@@ -13,6 +13,7 @@
 
 import { CROP_IDS, CROPS, dearestRipeningCrop, plantable } from './plants.js';
 import { BED_LEVEL_GROWTH, DAY_SECONDS, SEASON_DAYS, WEATHER } from './settings.js';
+import { bedHash } from './soil.js';
 import { addFx, dawn, depositBank, freshWorld, harvestAt, plantAt, sprayAt, upgradeBed, upgradeCan, waterAt, withdrawBank } from './garden.js';
 import { daysLeft, seasonForDay, weatherForDay } from './clock.js';
 import { pestOnPlot } from './pests.js';
@@ -34,16 +35,16 @@ import { logSale } from './ledger.js';
 const FAIR_RUSH_DAY = 16;
 
 /** One bed's thirst: the moisture below which the autopilot waters it.
- * Spread 55-93% by bed, so the beds are watered on different days and
- * their moisture is genuinely per-bed — a bed watered yesterday reads
- * ~90, one due tomorrow reads ~40. The floor is 55: below it a bed
- * skipped one day would wake up under 20% on a sunny dawn, and a garden
- * of thirsty beds is not the picture. V4 watered every bed under one
- * flat 70% and soaked every bed to 90% on fair-rush days, so all 24 beds
- * printed the same number in every shot (66% cover/ledger/market, 80%
- * harvest) — one global stamp, not 24 beds. */
+ * Spread 55-93% by bed, hashed (bedHash) rather than cycled, so the beds
+ * are watered on different days and their moisture is genuinely per-bed —
+ * a bed watered yesterday reads ~90, one due tomorrow reads ~40. The
+ * floor is 55: below it a bed skipped one day would wake up under 20%
+ * on a sunny dawn, and a garden of thirsty beds is not the picture. V4
+ * watered every bed under one flat 70% and soaked every bed to 90% on
+ * fair-rush days, so all 24 beds printed the same number in every shot
+ * (66% cover/ledger/market, 80% harvest) — one global stamp, not 24 beds. */
 function waterThreshold(index) {
-  return 55 + ((index * 11) % 40);
+  return 55 + (bedHash(index + 100) % 40);
 }
 
 /** Make sure the pouch holds one seed of `id`, buying it when the purse allows

@@ -19,7 +19,16 @@ export function freshLedger() {
     spent: 0, earned: 0, wiltedLost: 0, fairBonus: 0, sprayed: 0,
     upgrades: 0, // bed + can upgrades bought this season
     mochiChases: 0, // pests Mochi the cat scared off
+    cashedOut: 0, // coins converted to USD at 100c = $1.00
+    usdEarnedCents: 0, // dollars earned by cashing out, in cents
+    rexChases: 0, // pests Rex the guard dog chased off
+    rexBarks: 0, // pest warnings Rex barked at
   };
+}
+
+/** Dollars from cents, always with two decimals: 500 -> "$5.00". */
+export function usdString(cents) {
+  return `$${(cents / 100).toFixed(2)}`;
 }
 
 /** Buy one seed of a crop: coins leave, a seed joins the pouch. */

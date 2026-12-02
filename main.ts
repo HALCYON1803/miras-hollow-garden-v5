@@ -1,4 +1,20 @@
 // Mira's Hollow V5 — hand-in program (Node 22, standard library only).
+// POLISH (V5, 02/12, same repo — the user reviewed the V5 shots and asked
+// for five things before tonight's review): (1) the seedlings are redrawn
+// BIGGER and more lifelike — 38-48px tall on a 94px bed, soil shadow and
+// mound under each, layered veined leaves, distinct silhouette and colour
+// per crop; Sprout Pea gets twin spiralling tendrils + three round leaves.
+// (2) Cash out: the Hollow Bank buys coin back at a fixed 100c = $1.00
+// (1c = 1¢), via the gold CASH OUT button or the D key; the dollars print
+// in the top bar, the bank box, the harvest panel and the Season Ledger,
+// and the staged scenes convert 50c/100c/100c/500c so every shot shows
+// real dollars in hand. (3) Ripe fruit smells: two curling scent wisps +
+// sparkles on every RIPE bed, a gold ✦ on its label, and a "fragrant ✦"
+// note in the ledger. (4) Pip is redrawn to Mira's chibi standard —
+// bigger head, huge glossy eyes with lashes, strong blush, visible patch
+// stitching, a flower hat and his crow. (5) Rex the guard dog joins the
+// garden: he barks at every pest Pip spots and chases the ones Mochi
+// sleeps through (garden.js rexBark/rexChase), counted in the ledger.
 // FIX (V5, 02/12): V4 shipped with two flaws the screenshots themselves
 // showed — the Seedling stage was one flat glyph shared by every crop, and
 // the moisture was one global number stamped on all 24 beds (66% on the

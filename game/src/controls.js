@@ -14,7 +14,7 @@
 import { CROP_IDS } from './plants.js';
 import { TOOL_CLEAR, TOOL_HARVEST, TOOL_PLANT, TOOL_SPRAY, TOOL_WATER } from './settings.js';
 import { layout, plotIndexAt } from './paint.js';
-import { buySeedFor, clearAt, depositBank, endDayNow, harvestAt, plantAt, resetWorld, sellAllFor, sellOneFor, sprayAt, upgradeBed, upgradeCan, useToolAt, waterAt, withdrawBank } from './garden.js';
+import { buySeedFor, cashOutFor, clearAt, depositBank, endDayNow, harvestAt, plantAt, resetWorld, sellAllFor, sellOneFor, sprayAt, upgradeBed, upgradeCan, useToolAt, waterAt, withdrawBank } from './garden.js';
 
 function inRect(x, y, r) {
   return r && x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
@@ -33,13 +33,18 @@ export function handleClick(world, x, y) {
     world.ledgerOpen = false;
     return true;
   }
-  // Hollow Bank buttons in the top bar: deposit 100c, or withdraw it all.
+  // Hollow Bank buttons in the top bar: deposit 100c, withdraw it all, or
+  // cash out 100c for $1.00.
   if (inRect(x, y, zones.bankDeposit)) {
     depositBank(world, 100);
     return true;
   }
   if (inRect(x, y, zones.bankWithdraw)) {
     withdrawBank(world);
+    return true;
+  }
+  if (inRect(x, y, zones.cashOut)) {
+    cashOutFor(world);
     return true;
   }
   // Seed stall: buying also selects that seed.
@@ -120,9 +125,11 @@ export function handleKey(world, key) {
   if (k === 'u') { upgradeBed(world, world.upgradeTarget || 0); return true; }
   if (k === 'y') { upgradeCan(world); return true; }
   // The Hollow Bank: B banks 100c (up to the 500c cap), X withdraws the
-  // whole stake and forfeits the pending interest.
+  // whole stake and forfeits the pending interest, D cashes out 100c
+  // for $1.00.
   if (k === 'b') { depositBank(world, 100); return true; }
   if (k === 'x') { withdrawBank(world); return true; }
+  if (k === 'd') { cashOutFor(world); return true; }
   return false;
 }
 

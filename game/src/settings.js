@@ -65,6 +65,13 @@ export const TOOL_SPRAY = 'spray';
 
 export const SPRAY_COST = 5;
 
+// Cashing out: the Hollow Bank's stall window turns garden coin into real
+// money at a fixed rate — 100c buys exactly $1.00 (1c = 1¢), so the dollars
+// are counted in whole cents and never drift. A press of D (or the CASH OUT
+// button) converts one 100c chunk at a time; the ledger counts every cent.
+export const CASHOUT_CHUNK = 100;
+export const CASHOUT_USD_CENTS = 100;
+
 export const WEATHER = {
   sunny: { label: 'Sunny', dry: 34, growth: 1.0, color: '#f2b705' },
   cloudy: { label: 'Cloudy', dry: 20, growth: 0.85, color: '#8fa3b8' },

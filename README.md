@@ -1,4 +1,4 @@
-# MIRA'S HOLLOW V5 — 21-day season, 24 beds, 7 crops, 3 seasons, bed + can upgrades, Mochi the cat, chibi characters, lifelike plants, 4 staged shots
+# MIRA'S HOLLOW V5 — 21-day season, 24 beds, 7 crops, 3 seasons, bed + can upgrades, Mochi the cat, Rex the guard dog, cash out to dollars, chibi characters, lifelike plants, 4 staged shots
 
 [![make.fun](https://make.fun/badge/best-gardening-game-20261201-2200.svg)](https://make.fun/bounty/best-gardening-game-20261201-2200)
 [![rank](https://make.fun/badge/best-gardening-game-20261201-2200/HALCYON1803/miras-hollow-garden-v5/rank.svg)](https://make.fun/bounty/best-gardening-game-20261201-2200)
@@ -9,15 +9,20 @@ about 75 real seconds, and the market fair closes at the end of day 21 — sell
 before it does, or the frost takes everything. V4 counts everything out loud:
 the clock in big type, the moisture as a number on every bed, the pests by
 name with their answer, the whole season on one ledger page — and now the
-Hollow Bank, where spare coins earn 4% a day. Mira and Pip are drawn as
+Hollow Bank, where spare coins earn 4% a day — and where coin turns
+into dollars: the bank buys coin back at a fixed 100c = $1.00, so a
+season's work ends in cash in hand as well as coins. Mira and Pip are drawn as
 chibi watercolor characters this time — big heads, huge glossy eyes, strong
 blush, soft brown hair — Mira 250px tall in her own column with her basket
-and watering can, Pip waving beside the beds. And the crops are LIVING
+and watering can, Pip waving beside the beds with his flower hat and his
+crow, and Rex the guard dog on patrol between them, tail wagging. And the crops are LIVING
 PLANTS now, not flat icons: layered veined leaves in several greens, shaded
 fruit with highlights, five visibly different growth stages, each crop named
 at a glance — carrot tops with orange shoulders, glossy red peppers, purple
 berry clusters, big green melons, a yellow sunflower, pea pods on a vine, a
-ribbed orange pumpkin.
+ribbed orange pumpkin — and the seedlings are big and lifelike too, one
+distinct drawing per crop, while ripe fruit smells: scent wisps rise from
+every ripe bed, marked with a gold ✦.
 
 ## What changed in V5 (vs V4)
 
@@ -36,6 +41,24 @@ ribbed orange pumpkin.
   so "Sprout Pea · Sprout" reads "Sprout Pea · Seedling". Nothing else
   changes: same 4 staged shots, same seed, same layout, Mira, seasons,
   bank, ledger and scores.
+
+- **Polish (same repo, 02/12 — five asks from the user after seeing the V5
+  shots)**: (1) seedlings redrawn BIGGER and more lifelike — 38–48px tall
+  on a 94px bed, soil shadow and mound under each, layered veined leaves,
+  distinct silhouette and colour per crop; Sprout Pea gets twin spiralling
+  tendrils + three round leaves. (2) **Cash out**: the Hollow Bank buys
+  coin back at a fixed **100c = $1.00** (1c = 1¢) — the gold CASH OUT
+  button in the bank box, or the D key, converts one 100c chunk at a time;
+  the dollars print in the top bar, the bank box, the harvest panel and
+  the Season Ledger, and the staged scenes convert 50c / 100c / 100c /
+  500c so every shot shows real dollars in hand. (3) **Ripe fruit
+  smells**: two curling scent wisps + sparkles on every RIPE bed, a gold
+  ✦ on its label, and a "✦" note in the ledger. (4) **Pip
+  redrawn** to Mira's chibi standard — bigger head, huge glossy eyes with
+  lashes, strong blush, visible patch stitching, a five-petal flower hat
+  and his crow. (5) **Rex the guard dog** joins the garden: he barks at
+  every pest Pip spots and chases the ones Mochi sleeps through, counted
+  in the ledger — the second guard, beside Pip.
 
 ## What changed in V4 (vs V3)
 
@@ -110,11 +133,23 @@ ribbed orange pumpkin.
   day-21 fair, costs real money: the pending interest plus every dawn of
   interest up to day 21. The ledger's BANK row counts it all: staked,
   +/day, total interest, and what withdrawing now would lose.
+- **Cash out** (D): the bank's gold CASH OUT button, or the D key, turns
+  coin into real dollars at a fixed **100c = $1.00** (1c = 1¢) — one 100c
+  chunk, $1.00, per press. The dollars print in the top bar, the bank box,
+  the harvest panel and the Season Ledger, and the ledger counts every coin
+  converted and every cent earned. A season's work ends in cash in hand as
+  well as coins.
 - **N**: end the day early. Every dawn ends with a receipt in big type:
   "DAY 8 DONE · GRADE B · NEXT: HARVEST ROW 3". Rain waters every bed free.
   A crop that jumps a growth stage overnight pops a gold star on its bed.
 - **Pip the scarecrow — GUARD**: stands the beds beside Mira. Crows fear him,
   and his two-day pest warning is the reason no pest is ever a surprise.
+- **Rex the guard dog — GUARD**: patrols the strip under the beds, between
+  the message line and Pip, tail wagging. He barks at every pest Pip spots
+  — one bark per warning — and when Mochi sleeps through a morning, Rex
+  takes her chase: he runs down the spotted pest before it lands. The
+  ledger counts his chases beside Mochi's, and his barks beside the pest
+  watch.
 
 The season calendar, seed pouch, harvest basket and ledger are always on
 screen, and every day dawns with new weather.

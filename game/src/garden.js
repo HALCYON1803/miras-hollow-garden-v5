@@ -16,7 +16,7 @@
 // pest clean off the garden, counted in the ledger and the receipt.
 
 import { CROPS, growthStage, lockReason, plantable, stageName } from './plants.js';
-import { BED_UPGRADE_COSTS, CAN_UPGRADE_COSTS, DAY_SECONDS, PLOT_COLS, PLOT_COUNT, SPRAY_COST, START_COINS, START_SEEDS, TOOL_CLEAR, TOOL_HARVEST, TOOL_PLANT, TOOL_SPRAY, TOOL_WATER, WATER_ADD, WATER_ADD_LV2 } from './settings.js';
+import { BED_UPGRADE_COSTS, CAN_UPGRADE_COSTS, CASHOUT_CHUNK, CASHOUT_USD_CENTS, DAY_SECONDS, PLOT_COLS, PLOT_COUNT, SPRAY_COST, START_COINS, START_SEEDS, TOOL_CLEAR, TOOL_HARVEST, TOOL_PLANT, TOOL_SPRAY, TOOL_WATER, WATER_ADD, WATER_ADD_LV2 } from './settings.js';
 import { dryBed, freshSoil, growthRate, waterBed } from './soil.js';
 import { endDay, freshClock, isMarketDay, seasonForDay, tickClock, weatherForDay } from './clock.js';
 import { dawnPests, pestOnPlot, rollPestCalendar, sprayPlot } from './pests.js';
@@ -85,6 +85,41 @@ export function withdrawBank(world) {
     ? `Withdrew ${staked}c from the Hollow Bank — and forfeited ${forfeited}c of pending interest. The bank pays no more.`
     : `Withdrew ${staked}c from the Hollow Bank. The bank pays no more.`);
   return { returned: staked, forfeited };
+}
+
+// ---- CASH OUT: garden coin into real dollars, 100c = $1.00 --------------
+// The stall window at the Hollow Bank buys coin back at a fixed rate, so a
+// season's work ends in dollars as well as coins. The rate is 1c = 1¢, so
+// the dollars are counted in whole cents and never drift: 100c is $1.00,
+// 50c is $0.50. A press converts one 100c chunk; the staged scenes convert
+// the amounts their purse can spare. The ledger counts every coin converted
+// and every cent earned, and the bank box, the top bar, the harvest panel
+// and the Season Ledger all print the same two numbers.
+
+/** Convert `amount` coins to dollars at 100c = $1.00. The amount must be a
+ * multiple of 10c (so the dollars always land on a whole 10¢); anything the
+ * purse cannot spare converts nothing. Returns the dollars earned, in cents. */
+export function cashOut(world, amount) {
+  const usable = Math.floor(Math.min(amount, world.coins) / 10) * 10;
+  if (usable < 10) {
+    say(world, 'Cashing out needs at least 10c — the purse is too light.');
+    return 0;
+  }
+  world.coins -= usable;
+  world.usdCents += usable;
+  world.ledger.cashedOut += usable;
+  world.ledger.usdEarnedCents += usable;
+  say(world, `Cashed out ${usable}c for $${(usable / 100).toFixed(2)} at the Hollow Bank — $${(world.usdCents / 100).toFixed(2)} in hand.`);
+  return usable;
+}
+
+/** One press of D (or the CASH OUT button): one 100c chunk, $1.00. */
+export function cashOutFor(world) {
+  if (world.coins < CASHOUT_CHUNK) {
+    say(world, `Cashing out needs ${CASHOUT_CHUNK}c — the purse holds ${world.coins}c.`);
+    return 0;
+  }
+  return cashOut(world, CASHOUT_CHUNK);
 }
 
 /** One dawn's payout: the pending interest compounds into the stake, counts
@@ -160,6 +195,40 @@ function mochiChase(world) {
   return target.kind;
 }
 
+// ---- REX THE GUARD DOG ---------------------------------------------------
+// Rex patrols the beds while Pip watches from his post. Every dawn he barks
+// at each pest Pip has just spotted — one bark per warning, counted — and
+// when Mochi slept through a morning, Rex takes her chase: he runs down the
+// one spotted, unsprayed pest that has not landed yet, so it never eats.
+// He never chases a pest Mochi already took, and he never touches a pest
+// that has already landed — that one is the spray bottle's job. A chase
+// saves the 5c spray the autopilot would have spent, and the ledger counts
+// it beside Mochi's chases, so the dog is a rule, not a decoration.
+
+/** Rex's dawn bark: one per pest first spotted today. */
+function rexBark(world) {
+  let barks = 0;
+  for (const p of world.pestCalendar) {
+    if (!p.sprayed && p.warnedDay === world.season.day) {
+      world.ledger.rexBarks += 1;
+      barks += 1;
+    }
+  }
+  return barks;
+}
+
+/** Rex's dawn chase: the spotted, unsprayed, not-yet-landed pest Mochi
+ * missed. Returns the pest kind's name, or null when there is none. */
+function rexChase(world) {
+  const target = world.pestCalendar.find((p) => !p.sprayed && !p.active && world.season.day >= p.warnedDay);
+  if (!target) return null;
+  target.sprayed = true;
+  target.active = false;
+  target.chasedByRex = true;
+  world.ledger.rexChases += 1;
+  return target.kind;
+}
+
 export function freshWorld(seed) {
   const plots = [];
   for (let i = 0; i < PLOT_COUNT; i += 1) {
@@ -172,6 +241,7 @@ export function freshWorld(seed) {
     season: freshClock(seed),
     plots,
     coins: START_COINS,
+    usdCents: 0, // real money, earned by cashing out at 100c = $1.00
     seeds: { ...START_SEEDS },
     harvest: { pea: 0, carrot: 0, sunpetal: 0, pepper: 0, melon: 0, berry: 0, squash: 0 },
     tool: TOOL_PLANT,
@@ -397,9 +467,13 @@ export function dawn(world) {
     }
     dryBed(plot, weather);
   }
-  // Mochi chases before the pests land, so a pest due today can be scared
-  // off before it ever eats.
+  // Rex barks first — one bark per pest first spotted today, whether or
+  // not Mochi chases it. Then Mochi chases before the pests land, so a
+  // pest due today can be scared off before it ever eats; when Mochi
+  // slept through the morning, Rex takes her chase instead.
+  rexBark(world);
   const mochi = mochiChase(world);
+  const rex = mochi ? null : rexChase(world);
   dawnPests(world);
   const interest = settleBank(world);
   const grade = gradeDay(world.dayStats);

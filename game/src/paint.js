@@ -25,9 +25,9 @@
 
 import { CANVAS_HEIGHT, CANVAS_WIDTH, DAY_SECONDS, GARDEN, MARKET_DAY, MIRA, PANEL, PLOT_COLS, PLOT_ROWS, RECEIPT, SEASON_DAYS, TOOLBAR, TOOL_CLEAR, TOOL_HARVEST, TOOL_PLANT, TOOL_SPRAY, TOOL_WATER, WEATHER, BED_UPGRADE_COSTS } from './settings.js';
 import { CROPS, CROP_IDS, growthStage, lockReason, sellPrice, stageName } from './plants.js';
-import { bankSummary, basketValue, fairNote, ledgerExpectedFair, nextJob } from './ledger.js';
+import { bankSummary, basketValue, fairNote, ledgerExpectedFair, nextJob, usdString } from './ledger.js';
 import { marketCountdown, isMarketDay, seasonForDay } from './clock.js';
-import { soilScore } from './soil.js';
+import { bedHash, soilScore } from './soil.js';
 import { PEST_KINDS, pestOnPlot, visiblePests } from './pests.js';
 import { bankPendingInterest, finalGrade } from './garden.js';
 
@@ -57,7 +57,7 @@ export function plotIndexAt(x, y) {
 
 /** Every clickable rectangle, so controls.js and paint.js agree. */
 export function layout(world) {
-  const zones = { plots: [], seeds: [], harvest: [], tools: [], upgradeBed: null, endDay: null, sellAll: null, ledger: null, bankDeposit: null, bankWithdraw: null };
+  const zones = { plots: [], seeds: [], harvest: [], tools: [], upgradeBed: null, endDay: null, sellAll: null, ledger: null, bankDeposit: null, bankWithdraw: null, cashOut: null };
   for (let i = 0; i < world.plots.length; i += 1) {
     zones.plots.push(plotRect(i % PLOT_COLS, Math.floor(i / PLOT_COLS)));
   }
@@ -86,9 +86,12 @@ export function layout(world) {
   // while the ledger is open — this one keeps the button in every shot.
   zones.ledgerSellAll = { x: 90 + 1100 - 178, y: 64 + 140 + 11 * 30 + 8 + 108, w: 150, h: 28 };
   zones.ledger = { x: PANEL.x + 14, y: PANEL.y + 500, w: 356, h: 0 };
-  // Hollow Bank buttons in the top bar (see drawBankBox for the same rects).
-  zones.bankDeposit = { x: 1024, y: 12, w: 100, h: 22 };
-  zones.bankWithdraw = { x: 1024, y: 40, w: 100, h: 22 };
+  // Hollow Bank buttons in the top bar (see drawBankBox for the same rects):
+  // deposit 100c, withdraw the stake, and cash out 100c for $1.00 — three
+  // stacked buttons, 18px each, inside the 68px bank box.
+  zones.bankDeposit = { x: 1024, y: 10, w: 100, h: 18 };
+  zones.bankWithdraw = { x: 1024, y: 32, w: 100, h: 18 };
+  zones.cashOut = { x: 1024, y: 54, w: 100, h: 18 };
   return zones;
 }
 
@@ -178,6 +181,22 @@ function drawFruit(ctx, x, y, r, light, dark, shadow = true) {
   ctx.fill();
 }
 
+/** A rising scent wisp: two curling S-curves in pale pink-white, the way
+ * a ripe fruit smells on a warm day — drawn, not a particle, so it is
+ * always there on a RIPE bed and never fades with the clock. */
+function drawScentWisp(ctx, x, y, s, color, alpha) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.quadraticCurveTo(x - s * 0.5, y - s * 0.35, x, y - s * 0.7);
+  ctx.quadraticCurveTo(x + s * 0.5, y - s * 1.05, x, y - s * 1.4);
+  ctx.stroke();
+  ctx.restore();
+}
+
 /** A four-point sparkle, for growth stars and harvest sparkles. */
 function drawStar4(ctx, x, y, r, color, alpha) {
   ctx.save();
@@ -212,95 +231,120 @@ function drawFlower5(ctx, x, y, r, petal, center) {
   ctx.fill();
 }
 
-/** One crop's seedling: seven distinct drawings, so a bed at stage 1 names
- * its crop at a glance instead of wearing the one flat glyph every crop
- * shared in V4. Pea: twin tendrils + round leaves. Carrot: feathery tops.
- * Sunpetal: round seed leaves on a pale stem. Pepper: dark stem, red-tipped
- * leaves. Moonmelon: a curling vine. Frostberry: blue-tinged leaves.
- * Ember Squash: big lobed leaves — the largest seedling of the seven. Every
- * seedling is bigger and more shaded than the old glyph, so it reads at
- * bed-tile size instead of vanishing into the soil. */
+/** One crop's seedling: seven distinct drawings, BIG — a seedling now fills
+ * most of its bed tile (38-48px tall on a 94px bed) instead of the small
+ * flat glyph the user circled as ugly. Every seedling has a soil shadow
+ * and a little mound to sit on, layered leaves with veins and shading, and
+ * its own silhouette and colour, so a bed at stage 1 names its crop at a
+ * glance AND reads as a living plant at tile size. Pea: twin tendrils +
+ * round leaves. Carrot: feathery tops. Sunpetal: round seed leaves on a
+ * pale stem. Pepper: dark stem, red-tipped leaves. Moonmelon: a curling
+ * vine. Frostberry: blue-tinged leaves with frost. Ember Squash: big
+ * lobed leaves — the largest seedling of the seven. */
 function drawSeedling(ctx, id, crop, cx, base) {
+  // Soil shadow + mound, so the seedling sits ON the bed, not pasted on it.
+  ctx.fillStyle = 'rgba(0,0,0,0.18)';
+  ctx.beginPath();
+  ctx.ellipse(cx, base + 1, 26, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,0.12)';
+  ctx.beginPath();
+  ctx.ellipse(cx, base - 1, 18, 4, 0, 0, Math.PI * 2);
+  ctx.fill();
   if (id === 'pea') {
-    // Twin tendrils curling out left and right, two round leaves above.
-    drawStem(ctx, cx, base, cx, base - 18, 3, crop.leaf);
+    // Twin tendrils spiralling out left and right, three round leaves above.
+    drawStem(ctx, cx, base, cx, base - 34, 4, crop.leaf);
     ctx.strokeStyle = crop.leaf;
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = 2;
     for (const s of [-1, 1]) {
       ctx.beginPath();
-      ctx.moveTo(cx, base - 12);
-      ctx.quadraticCurveTo(cx + s * 12, base - 20, cx + s * 7, base - 27);
+      ctx.moveTo(cx, base - 22);
+      ctx.quadraticCurveTo(cx + s * 18, base - 34, cx + s * 12, base - 44);
       ctx.stroke();
       ctx.beginPath();
-      ctx.arc(cx + s * 7, base - 28, 2.5, 0, Math.PI * 2);
+      ctx.arc(cx + s * 12, base - 45, 3.5, 0, Math.PI * 2);
       ctx.stroke();
     }
-    drawLeaf(ctx, cx - 1, base - 12, 11, 9, -2.3, crop.sprout, crop.leaf);
-    drawLeaf(ctx, cx + 1, base - 12, 11, 9, -0.8, crop.sprout, crop.leaf);
+    drawLeaf(ctx, cx - 2, base - 20, 20, 15, -2.3, crop.sprout, crop.leaf);
+    drawLeaf(ctx, cx + 2, base - 20, 20, 15, -0.8, crop.sprout, crop.leaf);
+    drawLeaf(ctx, cx, base - 30, 16, 12, -1.57, '#a8e063', crop.leaf);
     return;
   }
   if (id === 'carrot') {
-    // Feathery tops: five thin leaflets fanning from a short stem.
-    drawStem(ctx, cx, base, cx, base - 8, 3, crop.leaf);
-    for (let i = 0; i < 5; i += 1) {
-      const a = -2.5 + i * 0.5;
-      drawLeaf(ctx, cx, base - 6, 17, 3.5, a, crop.sprout, crop.leaf);
+    // Feathery tops: seven thin leaflets fanning tall from a short stem.
+    drawStem(ctx, cx, base, cx, base - 12, 4, crop.leaf);
+    for (let i = 0; i < 7; i += 1) {
+      const a = -2.7 + i * 0.45;
+      drawLeaf(ctx, cx, base - 10, 26, 5, a, crop.sprout, crop.leaf);
+    }
+    for (let i = 0; i < 4; i += 1) {
+      const a = -2.3 + i * 0.6;
+      drawLeaf(ctx, cx, base - 16, 20, 4.5, a, '#8fd14f', crop.leaf);
     }
     return;
   }
   if (id === 'sunpetal') {
-    // Round seed leaves on a pale stem: two big pale cotyledons.
-    drawStem(ctx, cx, base, cx, base - 16, 3.5, '#a8c686');
-    drawLeaf(ctx, cx - 2, base - 12, 12, 10, -2.2, '#d8ecb0', crop.leaf);
-    drawLeaf(ctx, cx + 2, base - 12, 12, 10, -0.9, '#d8ecb0', crop.leaf);
-    drawLeaf(ctx, cx, base - 18, 9, 7, -1.57, '#cfe8a8', crop.leaf);
+    // Round seed leaves on a pale stem: two big pale cotyledons, a small
+    // true leaf rising between them, sunlit from above.
+    drawStem(ctx, cx, base, cx, base - 30, 4.5, '#a8c686');
+    drawLeaf(ctx, cx - 3, base - 20, 22, 17, -2.2, '#e8f7c0', crop.leaf);
+    drawLeaf(ctx, cx + 3, base - 20, 22, 17, -0.9, '#e8f7c0', crop.leaf);
+    drawLeaf(ctx, cx, base - 30, 15, 11, -1.57, '#d8ecb0', '#3e7d2c');
     return;
   }
   if (id === 'pepper') {
-    // Dark stem, pointed leaves with red tips — the kiln's warning colours.
-    drawStem(ctx, cx, base, cx, base - 18, 3.5, '#2f7a2a');
-    drawLeaf(ctx, cx - 1, base - 12, 14, 5, -2.3, '#4da33a', '#2f7a2a');
-    drawLeaf(ctx, cx + 1, base - 12, 14, 5, -0.8, '#4da33a', '#2f7a2a');
+    // Dark stem, three pointed leaves with red tips — the kiln's warning
+    // colours, already showing on the seedling.
+    drawStem(ctx, cx, base, cx, base - 34, 4.5, '#2f7a2a');
+    drawLeaf(ctx, cx - 2, base - 20, 24, 9, -2.3, '#4da33a', '#2f7a2a');
+    drawLeaf(ctx, cx + 2, base - 20, 24, 9, -0.8, '#4da33a', '#2f7a2a');
+    drawLeaf(ctx, cx, base - 28, 20, 8, -1.57, '#69b455', '#2f7a2a');
     ctx.fillStyle = '#d9381e';
     ctx.beginPath();
-    ctx.arc(cx - 11, base - 22, 2, 0, Math.PI * 2);
-    ctx.arc(cx + 11, base - 22, 2, 0, Math.PI * 2);
+    ctx.arc(cx - 19, base - 38, 3, 0, Math.PI * 2);
+    ctx.arc(cx + 19, base - 38, 3, 0, Math.PI * 2);
+    ctx.arc(cx, base - 44, 3, 0, Math.PI * 2);
     ctx.fill();
     return;
   }
   if (id === 'melon') {
-    // A curling vine: the stem bends sideways and spirals, one lobed leaf.
-    drawStem(ctx, cx, base, cx + 8, base - 16, 3, crop.leaf);
+    // A curling vine: the stem bends sideways and spirals, two lobed
+    // leaves riding it, a third leaf unfurling at the tip.
+    drawStem(ctx, cx, base, cx + 10, base - 28, 4, crop.leaf);
     ctx.strokeStyle = crop.leaf;
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.5;
     ctx.beginPath();
-    ctx.moveTo(cx + 8, base - 16);
-    ctx.quadraticCurveTo(cx + 16, base - 22, cx + 12, base - 28);
+    ctx.moveTo(cx + 10, base - 28);
+    ctx.quadraticCurveTo(cx + 24, base - 38, cx + 18, base - 48);
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(cx + 12, base - 29, 2.5, 0, Math.PI * 2);
+    ctx.arc(cx + 18, base - 49, 3.5, 0, Math.PI * 2);
     ctx.stroke();
-    drawLeaf(ctx, cx, base - 10, 14, 9, -2.0, '#7ed957', crop.leaf);
+    drawLeaf(ctx, cx - 2, base - 18, 22, 15, -2.1, '#7ed957', crop.leaf);
+    drawLeaf(ctx, cx + 4, base - 22, 20, 14, -0.9, '#8fd14f', crop.leaf);
     return;
   }
   if (id === 'berry') {
-    // Blue-tinged leaves with a touch of frost — the cold crop's seedling.
-    drawStem(ctx, cx, base, cx, base - 16, 3, crop.leaf);
-    drawLeaf(ctx, cx - 1, base - 12, 13, 7, -2.3, '#9fc8dd', '#4a7a96');
-    drawLeaf(ctx, cx + 1, base - 12, 13, 7, -0.8, '#9fc8dd', '#4a7a96');
-    ctx.fillStyle = 'rgba(255,255,255,0.85)';
-    for (const [dx, dy] of [[-7, -16], [6, -15], [0, -12]]) {
+    // Blue-tinged leaves with a touch of frost — the cold crop's seedling,
+    // already dusted white at the tips.
+    drawStem(ctx, cx, base, cx, base - 30, 4, crop.leaf);
+    drawLeaf(ctx, cx - 2, base - 20, 22, 12, -2.3, '#b8d8ea', '#4a7a96');
+    drawLeaf(ctx, cx + 2, base - 20, 22, 12, -0.8, '#b8d8ea', '#4a7a96');
+    drawLeaf(ctx, cx, base - 28, 18, 10, -1.57, '#9fc8dd', '#356b33');
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    for (const [dx, dy] of [[-12, -28], [11, -27], [0, -24], [-6, -36], [7, -35]]) {
       ctx.beginPath();
-      ctx.arc(cx + dx, base + dy, 1.3, 0, Math.PI * 2);
+      ctx.arc(cx + dx, base + dy, 1.8, 0, Math.PI * 2);
       ctx.fill();
     }
     return;
   }
-  // Ember Squash: big lobed leaves — two wide leaves, the largest seedling.
-  drawStem(ctx, cx, base, cx, base - 20, 4, crop.leaf);
-  drawLeaf(ctx, cx - 3, base - 10, 19, 12, -2.5, '#8fd14f', crop.leaf);
-  drawLeaf(ctx, cx + 3, base - 10, 19, 12, -0.6, '#8fd14f', crop.leaf);
-  drawLeaf(ctx, cx, base - 16, 16, 10, -1.57, '#7fb069', crop.leaf);
+  // Ember Squash: big lobed leaves — three wide leaves, the largest
+  // seedling of the seven, already pumpkin-broad.
+  drawStem(ctx, cx, base, cx, base - 36, 5, crop.leaf);
+  drawLeaf(ctx, cx - 5, base - 18, 30, 19, -2.5, '#9fd95a', crop.leaf);
+  drawLeaf(ctx, cx + 5, base - 18, 30, 19, -0.6, '#9fd95a', crop.leaf);
+  drawLeaf(ctx, cx, base - 28, 26, 16, -1.57, '#8fd14f', crop.leaf);
 }
 
 /** A living plant, not an icon: five stages, each drawn differently, and each
@@ -702,6 +746,18 @@ function drawPlot(ctx, world, plot, index, rect) {
   ctx.fillStyle = '#5db7e8';
   ctx.fillRect(rect.x + 8, rect.y + rect.h - 12, (rect.w - 16) * (plot.soil.moisture / 100), 5);
   drawCrop(ctx, plot, rect, index);
+  // Ripe fruit smells: two curling scent wisps rise from the fruit and two
+  // sparkles float around it, drawn on every RIPE bed — the fragrance is
+  // always there, never a particle that fades with the clock.
+  if (plot.crop && growthStage(plot.progress) === 4 && !plot.soil.wilted) {
+    const cx = rect.x + rect.w / 2;
+    const base = rect.y + rect.h - 24;
+    const wob = bedHash(index) % 5;
+    drawScentWisp(ctx, cx - 15, base - 36, 11, '#ffe9f0', 0.8);
+    drawScentWisp(ctx, cx + 13, base - 42, 11, '#fff6df', 0.75);
+    drawStar4(ctx, cx - 26, base - 26 - wob, 4.5, '#ffd94a', 0.9);
+    drawStar4(ctx, cx + 26, base - 32 + wob, 4, '#fff6df', 0.85);
+  }
   // Mochi naps on her empty bed (or sits alert when she is awake).
   if (world.mochi && world.mochi.bed === index) drawMochi(ctx, world, rect);
   drawPestTag(ctx, world, plot, index, rect);
@@ -732,8 +788,11 @@ function drawPlot(ctx, world, plot, index, rect) {
     // named the nameless beds the biggest legibility regression. The label
     // is shrunk to fit the 102px bed instead of spilling into the next
     // one: the longest ("Hollow Carrot · Growing") fits at 8px, most names
-    // fit at 10px, and the size is measured, never guessed.
-    const label = `${CROPS[plot.crop].name} · ${stageName(growthStage(plot.progress))}`;
+    // fit at 10px, and the size is measured, never guessed. A RIPE bed
+    // carries a gold ✦ on its label, so the fragrance is named, not just
+    // drawn — the bed smells, and the label says so.
+    const ripe = growthStage(plot.progress) === 4 && !plot.soil.wilted;
+    const label = `${CROPS[plot.crop].name} · ${stageName(growthStage(plot.progress))}${ripe ? ' ✦' : ''}`;
     let size = 10;
     ctx.font = `bold ${size}px sans-serif`;
     while (size > 8 && ctx.measureText(label).width > rect.w - 10) {
@@ -1257,6 +1316,12 @@ function drawMira(ctx, world, time) {
  * hat with a crow on the brim, a patched shirt and one straw hand waving. He
  * stands in the strip under the beds, about 100px tall, and his name and job
  * are written to his left. */
+/** Pip the scarecrow, redrawn to Mira's cute-chibi standard: a bigger head
+ * (his face is the character now, not a detail), huge glossy eyes with
+ * lashes and double highlights, strong blush, a stitched smile, a straw
+ * hat with a proper flower and his crow, and a heavily patched shirt whose
+ * stitching you can actually see. Same post, same wave, same name and job
+ * — only the drawing changed, so he reads as a friend at small size too. */
 function drawPip(ctx, world, time) {
   const x = 800;
   const base = 628;
@@ -1265,16 +1330,16 @@ function drawPip(ctx, world, time) {
   // Shadow.
   ctx.fillStyle = 'rgba(0,0,0,0.18)';
   ctx.beginPath();
-  ctx.ellipse(x, base - 4, 40, 7, 0, 0, Math.PI * 2);
+  ctx.ellipse(x, base - 4, 42, 7, 0, 0, Math.PI * 2);
   ctx.fill();
   // Post + crossbar, behind him.
   ctx.strokeStyle = '#6b4a2a';
   ctx.lineWidth = 5;
   ctx.beginPath();
   ctx.moveTo(x, base - 6);
-  ctx.lineTo(x, base - 62);
-  ctx.moveTo(x - 26, base - 30);
-  ctx.lineTo(x + 26, base - 30);
+  ctx.lineTo(x, base - 64);
+  ctx.moveTo(x - 26, base - 32);
+  ctx.lineTo(x + 26, base - 32);
   ctx.stroke();
   // Straw-stuffed trousers + tuft feet.
   ctx.fillStyle = '#8a6b3f';
@@ -1285,152 +1350,193 @@ function drawPip(ctx, world, time) {
   ctx.arc(x - 8, base - 5, 4, 0, Math.PI * 2);
   ctx.arc(x + 8, base - 5, 4, 0, Math.PI * 2);
   ctx.fill();
-  // Patched shirt, with buttons and a collar.
-  ctx.fillStyle = '#4a6b8a';
-  roundRect(ctx, x - 21, base - 38, 42, 24, 5);
+  // Straw tufts poking out of the trouser cuffs.
+  ctx.strokeStyle = '#e8c95a';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x - 12, base - 16);
+  ctx.lineTo(x - 16, base - 10);
+  ctx.moveTo(x + 12, base - 16);
+  ctx.lineTo(x + 16, base - 10);
+  ctx.stroke();
+  // Patched shirt, with a soft gradient, buttons, a collar and a red
+  // neckerchief — and stitching you can see: dashed seams around every
+  // patch, because a scarecrow wears his repairs.
+  const shirtGrad = ctx.createLinearGradient(x - 21, base - 40, x + 21, base - 14);
+  shirtGrad.addColorStop(0, '#5a7d99');
+  shirtGrad.addColorStop(1, '#3d5a73');
+  ctx.fillStyle = shirtGrad;
+  roundRect(ctx, x - 21, base - 40, 42, 26, 5);
   ctx.fill();
   ctx.fillStyle = '#c96f4a';
-  ctx.fillRect(x - 14, base - 32, 11, 11);
+  ctx.fillRect(x - 14, base - 34, 11, 11);
   ctx.fillStyle = CREAM;
-  ctx.fillRect(x + 4, base - 24, 10, 10);
+  ctx.fillRect(x + 4, base - 26, 10, 10);
+  ctx.strokeStyle = '#f7ead0';
+  ctx.lineWidth = 1.2;
+  ctx.setLineDash([3, 2]);
+  ctx.strokeRect(x - 14, base - 34, 11, 11);
+  ctx.strokeRect(x + 4, base - 26, 10, 10);
+  ctx.setLineDash([]);
   ctx.fillStyle = '#2e2118';
   ctx.beginPath();
-  ctx.arc(x, base - 32, 1.8, 0, Math.PI * 2);
-  ctx.arc(x, base - 25, 1.8, 0, Math.PI * 2);
+  ctx.arc(x, base - 34, 1.8, 0, Math.PI * 2);
+  ctx.arc(x, base - 27, 1.8, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = CREAM;
+  ctx.fillStyle = '#d9381e';
   ctx.beginPath();
-  ctx.moveTo(x - 7, base - 38);
-  ctx.lineTo(x, base - 32);
-  ctx.lineTo(x + 7, base - 38);
+  ctx.moveTo(x - 9, base - 40);
+  ctx.lineTo(x + 9, base - 40);
+  ctx.lineTo(x, base - 30);
   ctx.closePath();
   ctx.fill();
   // Left arm raised, waving; right arm resting on the crossbar.
   ctx.strokeStyle = '#4a6b8a';
   ctx.lineWidth = 7;
   ctx.beginPath();
-  ctx.moveTo(x - 19, base - 34);
-  ctx.lineTo(x - 34, base - 50 + wave);
-  ctx.moveTo(x + 19, base - 34);
-  ctx.lineTo(x + 26, base - 30);
+  ctx.moveTo(x - 19, base - 36);
+  ctx.lineTo(x - 34, base - 52 + wave);
+  ctx.moveTo(x + 19, base - 36);
+  ctx.lineTo(x + 26, base - 32);
   ctx.stroke();
   ctx.fillStyle = '#e8c95a';
   ctx.beginPath();
-  ctx.arc(x - 36, base - 52 + wave, 6, 0, Math.PI * 2);
-  ctx.arc(x + 28, base - 30, 6, 0, Math.PI * 2);
+  ctx.arc(x - 36, base - 54 + wave, 7, 0, Math.PI * 2);
+  ctx.arc(x + 28, base - 32, 6, 0, Math.PI * 2);
   ctx.fill();
   // Waving motion ticks beside the raised hand.
   ctx.strokeStyle = '#8a6b3f';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.moveTo(x - 44, base - 56 + wave);
-  ctx.lineTo(x - 40, base - 60 + wave);
-  ctx.moveTo(x - 46, base - 48 + wave);
-  ctx.lineTo(x - 41, base - 48 + wave);
+  ctx.moveTo(x - 46, base - 58 + wave);
+  ctx.lineTo(x - 42, base - 62 + wave);
+  ctx.moveTo(x - 48, base - 50 + wave);
+  ctx.lineTo(x - 43, base - 50 + wave);
   ctx.stroke();
-  // Head: a big round straw face — chibi, like Mira's, so the two of them
-  // belong to the same garden.
-  const faceGrad = ctx.createRadialGradient(x - 6, base - 62, 2, x, base - 56, 22);
-  faceGrad.addColorStop(0, '#fbeec2');
+  // Head: a bigger round straw face — chibi, like Mira's, so the two of
+  // them belong to the same garden. Soft radial shading, thin outline.
+  const faceGrad = ctx.createRadialGradient(x - 7, base - 66, 3, x, base - 58, 26);
+  faceGrad.addColorStop(0, '#fdf0c8');
   faceGrad.addColorStop(1, '#e8c95a');
   ctx.fillStyle = faceGrad;
   ctx.beginPath();
-  ctx.arc(x, base - 56, 20, 0, Math.PI * 2);
+  ctx.arc(x, base - 58, 24, 0, Math.PI * 2);
   ctx.fill();
   ctx.strokeStyle = 'rgba(150,110,40,0.5)';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.arc(x, base - 56, 20, 0, Math.PI * 2);
+  ctx.arc(x, base - 58, 24, 0, Math.PI * 2);
   ctx.stroke();
-  // Straw hair tufts at the temples.
+  // Straw hair tufts at the temples and the chin.
   ctx.strokeStyle = '#e8c95a';
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(x - 19, base - 60);
-  ctx.lineTo(x - 25, base - 65);
-  ctx.moveTo(x + 19, base - 60);
-  ctx.lineTo(x + 25, base - 65);
+  ctx.moveTo(x - 22, base - 62);
+  ctx.lineTo(x - 29, base - 68);
+  ctx.moveTo(x + 22, base - 62);
+  ctx.lineTo(x + 29, base - 68);
+  ctx.moveTo(x - 8, base - 36);
+  ctx.lineTo(x - 11, base - 30);
+  ctx.moveTo(x + 8, base - 36);
+  ctx.lineTo(x + 11, base - 30);
   ctx.stroke();
-  // Big bright eyes with glints, soft brows, a little orange nose.
+  // Big bright eyes with glints and lashes, soft brows, a little orange nose.
   for (const s of [-1, 1]) {
     ctx.fillStyle = '#fff';
     ctx.beginPath();
-    ctx.ellipse(x + s * 8, base - 58, 4.5, 6, 0, 0, Math.PI * 2);
+    ctx.ellipse(x + s * 9, base - 60, 6, 8, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#2e2118';
+    ctx.fillStyle = '#4a2c14';
     ctx.beginPath();
-    ctx.arc(x + s * 8, base - 57, 3, 0, Math.PI * 2);
+    ctx.arc(x + s * 9, base - 59, 4, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#fff';
     ctx.beginPath();
-    ctx.arc(x + s * 8 - 1, base - 59, 1.2, 0, Math.PI * 2);
+    ctx.arc(x + s * 9 - 1.5, base - 61, 1.8, 0, Math.PI * 2);
+    ctx.arc(x + s * 9 + 1.5, base - 57, 1, 0, Math.PI * 2);
     ctx.fill();
+    ctx.strokeStyle = '#2e2118';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(x + s * 9 - 4, base - 67);
+    ctx.lineTo(x + s * 9 - 6, base - 70);
+    ctx.moveTo(x + s * 9 + 1, base - 68);
+    ctx.lineTo(x + s * 9 + 1, base - 71);
+    ctx.stroke();
   }
   ctx.strokeStyle = '#5a4632';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.moveTo(x - 12, base - 66);
-  ctx.lineTo(x - 4, base - 67);
-  ctx.moveTo(x + 4, base - 67);
-  ctx.lineTo(x + 12, base - 66);
+  ctx.moveTo(x - 14, base - 70);
+  ctx.lineTo(x - 4, base - 71);
+  ctx.moveTo(x + 4, base - 71);
+  ctx.lineTo(x + 14, base - 70);
   ctx.stroke();
   ctx.fillStyle = '#e8821e';
   ctx.beginPath();
-  ctx.moveTo(x - 3, base - 54);
-  ctx.lineTo(x + 3, base - 54);
-  ctx.lineTo(x, base - 49);
+  ctx.moveTo(x - 3.5, base - 56);
+  ctx.lineTo(x + 3.5, base - 56);
+  ctx.lineTo(x, base - 50);
   ctx.closePath();
   ctx.fill();
-  // Stitched smile, with its stitches, and rosy cheeks.
+  // Stitched smile, with its stitches, and strong rosy cheeks.
   ctx.strokeStyle = '#5a4632';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.arc(x, base - 53, 8, 0.15 * Math.PI, 0.85 * Math.PI);
+  ctx.arc(x, base - 55, 9, 0.15 * Math.PI, 0.85 * Math.PI);
   ctx.stroke();
   ctx.beginPath();
-  ctx.moveTo(x - 6, base - 51);
-  ctx.lineTo(x - 6, base - 47);
-  ctx.moveTo(x, base - 49);
-  ctx.lineTo(x, base - 45);
-  ctx.moveTo(x + 6, base - 51);
-  ctx.lineTo(x + 6, base - 47);
+  ctx.moveTo(x - 7, base - 53);
+  ctx.lineTo(x - 7, base - 49);
+  ctx.moveTo(x, base - 51);
+  ctx.lineTo(x, base - 47);
+  ctx.moveTo(x + 7, base - 53);
+  ctx.lineTo(x + 7, base - 49);
   ctx.stroke();
-  ctx.fillStyle = 'rgba(242,120,120,0.75)';
+  ctx.fillStyle = 'rgba(242,120,120,0.85)';
   ctx.beginPath();
-  ctx.arc(x - 13, base - 51, 3.5, 0, Math.PI * 2);
-  ctx.arc(x + 13, base - 51, 3.5, 0, Math.PI * 2);
+  ctx.arc(x - 15, base - 53, 5, 0, Math.PI * 2);
+  ctx.arc(x + 15, base - 53, 5, 0, Math.PI * 2);
   ctx.fill();
   // Straw hat, tilted with his sway, a flower in the band, and his crow.
   ctx.fillStyle = '#e8c95a';
   ctx.beginPath();
-  ctx.ellipse(x + sway, base - 74, 30, 6.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(x + sway, base - 80, 33, 7, 0, 0, Math.PI * 2);
   ctx.fill();
-  roundRect(ctx, x - 12 + sway, base - 87, 24, 14, 5);
+  roundRect(ctx, x - 13 + sway, base - 94, 26, 15, 5);
   ctx.fillStyle = '#e8c95a';
   ctx.fill();
   ctx.fillStyle = '#8a5a2a';
-  ctx.fillRect(x - 12 + sway, base - 79, 24, 5);
-  ctx.fillStyle = '#d9381e';
+  ctx.fillRect(x - 13 + sway, base - 85, 26, 5);
+  // The flower: five white petals around a gold centre.
+  ctx.fillStyle = '#fff6df';
+  for (let i = 0; i < 5; i += 1) {
+    const a = -Math.PI / 2 + i * (Math.PI * 2 / 5);
+    ctx.beginPath();
+    ctx.arc(x + 11 + sway + Math.cos(a) * 4, base - 87 + Math.sin(a) * 4, 2.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = '#f2c230';
   ctx.beginPath();
-  ctx.arc(x + 10 + sway, base - 81, 2.8, 0, Math.PI * 2);
+  ctx.arc(x + 11 + sway, base - 87, 2.4, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = '#3f8f2f';
-  ctx.beginPath();
-  ctx.arc(x + 13 + sway, base - 79, 1.6, 0, Math.PI * 2);
-  ctx.fill();
-  // The crow on his brim.
+  // The crow on his brim, with a beak and a watchful eye.
   ctx.fillStyle = '#2e2118';
   ctx.beginPath();
-  ctx.ellipse(x + 26 + sway, base - 78, 5.5, 3.5, -0.3, 0, Math.PI * 2);
+  ctx.ellipse(x + 28 + sway, base - 84, 6.5, 4, -0.3, 0, Math.PI * 2);
   ctx.fill();
   ctx.beginPath();
-  ctx.arc(x + 30 + sway, base - 81, 2.4, 0, Math.PI * 2);
+  ctx.arc(x + 32 + sway, base - 87, 2.8, 0, Math.PI * 2);
   ctx.fill();
   ctx.beginPath();
-  ctx.moveTo(x + 32 + sway, base - 81);
-  ctx.lineTo(x + 35 + sway, base - 80);
-  ctx.lineTo(x + 32 + sway, base - 79);
+  ctx.moveTo(x + 34 + sway, base - 87);
+  ctx.lineTo(x + 38 + sway, base - 86);
+  ctx.lineTo(x + 34 + sway, base - 85);
   ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  ctx.arc(x + 32 + sway, base - 88, 0.9, 0, Math.PI * 2);
   ctx.fill();
   // Name + job, to his left, clear of Mira's lines and the message.
   ctx.fillStyle = '#2e2118';
@@ -1440,6 +1546,134 @@ function drawPip(ctx, world, time) {
   ctx.font = '11px sans-serif';
   ctx.fillStyle = '#4a3a28';
   ctx.fillText('GUARD — spots pests 2 days early', x - 44, base - 24);
+}
+
+/** Rex the guard dog, in the same cute-chibi style as Mira and Pip: a big
+ * head on a small sitting body, huge glossy eyes, blush, floppy ears, a
+ * red collar with a gold tag, and a tail that wags with the clock. He
+ * patrols the strip under the beds, between the message line and Pip —
+ * the second guard of the garden. He barks at every pest Pip spots and
+ * chases the ones Mochi sleeps through (see garden.js: rexBark, rexChase),
+ * so he is a rule, not a decoration. He sits at x 555, mid-strip, so his
+ * head and body never reach Pip's name on the left — and his name sits
+ * above his head, clear of the message line above it. */
+function drawRex(ctx, world, time) {
+  const x = 555;
+  const base = 626;
+  const wag = Math.sin(time * 3.2) * 0.5;
+  const bob = Math.sin(time * 1.6) * 1.5;
+  // Shadow.
+  ctx.fillStyle = 'rgba(0,0,0,0.18)';
+  ctx.beginPath();
+  ctx.ellipse(x, base - 2, 30, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // Wagging tail, curled up behind him.
+  ctx.strokeStyle = '#c98f4e';
+  ctx.lineWidth = 5;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(x + 20, base - 12);
+  ctx.quadraticCurveTo(x + 30, base - 22 - wag * 8, x + 24, base - 34 - wag * 6);
+  ctx.stroke();
+  ctx.fillStyle = '#fff6df';
+  ctx.beginPath();
+  ctx.arc(x + 24, base - 34 - wag * 6, 3.5, 0, Math.PI * 2);
+  ctx.fill();
+  // Sitting body: haunches, a cream chest, two front paws.
+  const bodyGrad = ctx.createLinearGradient(x - 18, base - 34, x + 18, base);
+  bodyGrad.addColorStop(0, '#e8b26a');
+  bodyGrad.addColorStop(1, '#c98f4e');
+  ctx.fillStyle = bodyGrad;
+  ctx.beginPath();
+  ctx.ellipse(x, base - 16, 19, 16, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#fff6df';
+  ctx.beginPath();
+  ctx.ellipse(x - 4, base - 14, 10, 11, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#e8b26a';
+  ctx.beginPath();
+  ctx.ellipse(x - 9, base - 4, 6, 4, 0, 0, Math.PI * 2);
+  ctx.ellipse(x + 5, base - 4, 6, 4, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // Head: big and round, sitting on the body, facing the beds.
+  const headGrad = ctx.createRadialGradient(x - 8, base - 48, 3, x - 2, base - 40, 22);
+  headGrad.addColorStop(0, '#f7d9a0');
+  headGrad.addColorStop(1, '#e8b26a');
+  ctx.fillStyle = headGrad;
+  ctx.beginPath();
+  ctx.arc(x - 2, base - 40 + bob, 21, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(150,100,40,0.45)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(x - 2, base - 40 + bob, 21, 0, Math.PI * 2);
+  ctx.stroke();
+  // Floppy ears, hanging beside the head.
+  ctx.fillStyle = '#a86f35';
+  ctx.beginPath();
+  ctx.ellipse(x - 20, base - 42 + bob, 6, 12, 0.35, 0, Math.PI * 2);
+  ctx.ellipse(x + 16, base - 42 + bob, 6, 12, -0.35, 0, Math.PI * 2);
+  ctx.fill();
+  // Cream muzzle, dark nose, happy open mouth.
+  ctx.fillStyle = '#fff6df';
+  ctx.beginPath();
+  ctx.ellipse(x - 4, base - 30 + bob, 10, 7, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#3d2b1a';
+  ctx.beginPath();
+  ctx.ellipse(x - 4, base - 36 + bob, 5, 3.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#5a4632';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(x - 4, base - 32 + bob);
+  ctx.lineTo(x - 4, base - 28 + bob);
+  ctx.arc(x - 4, base - 27 + bob, 3.5, Math.PI, 0);
+  ctx.stroke();
+  // Big glossy eyes with highlights and lashes, strong blush.
+  for (const s of [-1, 1]) {
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.ellipse(x - 4 + s * 9, base - 46 + bob, 5, 6.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#4a2c14';
+    ctx.beginPath();
+    ctx.arc(x - 4 + s * 9, base - 45 + bob, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.arc(x - 4 + s * 9 - 1.2, base - 47 + bob, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#2e2118';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(x - 4 + s * 9 - 3, base - 52 + bob);
+    ctx.lineTo(x - 4 + s * 9 - 5, base - 55 + bob);
+    ctx.stroke();
+  }
+  ctx.fillStyle = 'rgba(242,120,120,0.8)';
+  ctx.beginPath();
+  ctx.arc(x - 18, base - 36 + bob, 4.5, 0, Math.PI * 2);
+  ctx.arc(x + 12, base - 36 + bob, 4.5, 0, Math.PI * 2);
+  ctx.fill();
+  // Red collar with a gold tag.
+  ctx.fillStyle = '#d9381e';
+  ctx.fillRect(x - 18, base - 24 + bob, 32, 5);
+  ctx.fillStyle = '#f2c230';
+  ctx.beginPath();
+  ctx.arc(x - 2, base - 17 + bob, 3.5, 0, Math.PI * 2);
+  ctx.fill();
+  // Name + job, above his head, clear of the message line above and of
+  // Pip's name to the right: two short lines, no bob, so they never drift
+  // into either neighbour.
+  ctx.fillStyle = '#2e2118';
+  ctx.font = 'bold 11px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('🐕 REX', x, base - 78);
+  ctx.font = '9px sans-serif';
+  ctx.fillStyle = '#4a3a28';
+  ctx.fillText('guard dog · on patrol', x, base - 66);
 }
 
 /** The Hollow Bank, in the top bar: the stake, the day's pay at 4% on the
@@ -1474,21 +1708,32 @@ function drawBankBox(ctx, world) {
   ctx.fillText(`STAKED ${bank.staked}c · +${perDay}c/day`, bx + 10, by + 36);
   ctx.font = '11px sans-serif';
   ctx.fillText(`TOTAL INT ${bank.totalInterest}c · PEND ${bank.pendingInterest}c`, bx + 10, by + 52);
-  // Buttons: deposit 100c (green), withdraw all (brown).
-  const dep = { x: 1024, y: 12, w: 100, h: 22 };
-  const wit = { x: 1024, y: 40, w: 100, h: 22 };
+  // Cash-out line: the dollars in hand and the fixed rate, so the exchange
+  // is legible without opening anything — 100c is always $1.00.
+  ctx.fillStyle = '#7ed957';
+  ctx.font = 'bold 11px sans-serif';
+  ctx.fillText(`💵 USD ${usdString(world.usdCents)} · 100c = $1.00`, bx + 10, by + 66);
+  // Buttons: deposit 100c (green), withdraw all (brown), cash out 100c
+  // for $1.00 (gold) — three stacked buttons, same rects as layout().
+  const dep = { x: 1024, y: 10, w: 100, h: 18 };
+  const wit = { x: 1024, y: 32, w: 100, h: 18 };
+  const out = { x: 1024, y: 54, w: 100, h: 18 };
   ctx.fillStyle = '#2f6b2a';
   roundRect(ctx, dep.x, dep.y, dep.w, dep.h, 5);
   ctx.fill();
   ctx.fillStyle = '#8a5a2a';
   roundRect(ctx, wit.x, wit.y, wit.w, wit.h, 5);
   ctx.fill();
+  ctx.fillStyle = '#8a6b1f';
+  roundRect(ctx, out.x, out.y, out.w, out.h, 5);
+  ctx.fill();
   ctx.fillStyle = '#fff';
-  ctx.font = 'bold 12px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('B +100c', dep.x + dep.w / 2, dep.y + 15);
   ctx.font = 'bold 11px sans-serif';
-  ctx.fillText('X WITHDRAW', wit.x + wit.w / 2, wit.y + 15);
+  ctx.textAlign = 'center';
+  ctx.fillText('B +100c', dep.x + dep.w / 2, dep.y + 13);
+  ctx.font = 'bold 10px sans-serif';
+  ctx.fillText('X WITHDRAW', wit.x + wit.w / 2, wit.y + 13);
+  ctx.fillText('D CASH OUT', out.x + out.w / 2, out.y + 13);
 }
 
 /** The top bar: the garden's name, and the season clock in big type — the day,
@@ -1505,7 +1750,7 @@ function drawTopBar(ctx, world) {
   ctx.fillText('🌻 MIRA\u2019S HOLLOW', 24, 34);
   ctx.fillStyle = '#f7ead0';
   ctx.font = '14px sans-serif';
-  ctx.fillText('The last garden in Hollow Vale.', 24, 58);
+  ctx.fillText(`The last garden in Hollow Vale. · ${WEATHER[s.weather].label} ${s.weather === 'rain' ? '🌧' : s.weather === 'sunny' ? '☀️' : '☁️'}`, 24, 58);
   // The big-type season clock, centred left of the bank box. The season word
   // is drawn in its own colour; the segments are measured so the whole line
   // stays centred.
@@ -1536,14 +1781,15 @@ function drawTopBar(ctx, world) {
   ctx.fillText(s.over ? 'the fair has closed' : `SOIL ${soilScore(world.plots)}/5 · ${Math.ceil(DAY_SECONDS - s.dayTime)}s to dawn · ${SEASON_DAYS - s.day} days left`, 640, 70);
   // The Hollow Bank's box, between the clock and the purse.
   drawBankBox(ctx, world);
-  // Coins + weather.
+  // Coins + dollars: the purse in coin on top, the cash in hand below it —
+  // the weather moved into the subtitle to make room for the dollars.
   ctx.fillStyle = '#ffd94a';
   ctx.font = 'bold 22px sans-serif';
   ctx.textAlign = 'right';
   ctx.fillText(`🪙 ${world.coins}`, 1240, 34);
-  ctx.fillStyle = '#f7ead0';
-  ctx.font = '14px sans-serif';
-  ctx.fillText(`${WEATHER[s.weather].label} ${s.weather === 'rain' ? '🌧' : s.weather === 'sunny' ? '☀️' : '☁️'}`, 1240, 58);
+  ctx.fillStyle = '#7ed957';
+  ctx.font = 'bold 16px sans-serif';
+  ctx.fillText(`💵 ${usdString(world.usdCents)}`, 1240, 58);
 }
 
 /** The end-of-day receipt: one gold line, fresh for the first seconds of the
@@ -1693,6 +1939,12 @@ function drawHarvest(ctx, world, zones) {
   ctx.fillStyle = market ? '#b3261e' : '#5a4632';
   ctx.font = 'bold 12px sans-serif';
   ctx.fillText(fairNote(market), x0, PANEL.y + 480);
+  // Cash-out line: the dollars earned and the fixed rate, counted live —
+  // the same two numbers the bank box and the top bar print.
+  ctx.fillStyle = '#2f6b2a';
+  ctx.font = '12px sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText(`💵 Cashed out ${usdString(l.usdEarnedCents)} (${l.cashedOut}c at 100c = $1.00) · press D`, x0, PANEL.y + 496);
   const za = zones.sellAll;
   ctx.fillStyle = '#2f6b2a';
   roundRect(ctx, za.x, za.y, za.w, za.h, 6);
@@ -1747,7 +1999,7 @@ function drawToolbar(ctx, world, zones) {
   ctx.font = '11px sans-serif';
   ctx.textAlign = 'left';
   ctx.fillText('1-7 seed · W water · H harvest · V spray · C clear', 976, TOOLBAR.y + 28);
-  ctx.fillText('U bed · Y can · L ledger · N day · B bank · X out', 976, TOOLBAR.y + 48);
+  ctx.fillText('U bed · Y can · L ledger · N day · B bank · X out · D cash out', 976, TOOLBAR.y + 48);
 }
 
 /** The Season Ledger [L]: one page holding the whole cycle — every crop ever
@@ -1777,7 +2029,8 @@ function drawLedger(ctx, world, zones) {
   ctx.font = '14px sans-serif';
   ctx.fillStyle = '#5a4632';
   const ripe = world.plantLog.filter((r) => r.status !== 'growing').length;
-  ctx.fillText(`Day ${world.season.day} of 21 · ${world.plantLog.length} crops planted · ${ripe} picked or sold · expected fair value ${ledgerExpectedFair(world)}c · earned ${world.ledger.earned}c`, x0 + 28, y0 + 68);
+  const cashNote = world.ledger.usdEarnedCents > 0 ? ` · cashed out ${usdString(world.ledger.usdEarnedCents)} (${world.ledger.cashedOut}c at 100c = $1.00)` : '';
+  ctx.fillText(`Day ${world.season.day} of 21 · ${world.plantLog.length} crops planted · ${ripe} picked or sold · expected fair value ${ledgerExpectedFair(world)}c · earned ${world.ledger.earned}c${cashNote}`, x0 + 28, y0 + 68);
 
   // Column headings.
   const colX = [x0 + 28, x0 + 130, x0 + 380, x0 + 500, x0 + 620, x0 + 760, x0 + 920];
@@ -1812,7 +2065,7 @@ function drawLedger(ctx, world, zones) {
     ctx.font = '14px sans-serif';
     ctx.fillStyle = '#5a4632';
     const note = row.status === 'growing'
-      ? (row.ripeDay <= world.season.day ? 'ripe — harvest it' : `${row.ripeDay - world.season.day}d to ripe`)
+      ? (row.ripeDay <= world.season.day ? 'ripe — harvest it ✦' : `${row.ripeDay - world.season.day}d to ripe`)
       : row.status === 'in basket' ? 'sell at the fair x1.5' : 'counted';
     ctx.fillText(note, colX[6], y);
   });
@@ -1853,7 +2106,7 @@ function drawLedger(ctx, world, zones) {
   const mochiWhere = mochi.bed >= 0 ? `on bed #${mochi.bed + 1}` : `by Mira's feet`;
   ctx.fillStyle = '#5a4632';
   ctx.font = '14px sans-serif';
-  ctx.fillText(`UPGRADES — ${upgradedBeds} beds upgraded · CAN Lv${world.canLevel} · MOCHI the cat chased ${world.ledger.mochiChases} pest${world.ledger.mochiChases === 1 ? '' : 's'} · ${mochi.awake ? 'awake' : 'asleep'} ${mochiWhere}`, x0 + 28, footY + 104);
+  ctx.fillText(`UPGRADES — ${upgradedBeds} beds upgraded · CAN Lv${world.canLevel} · MOCHI the cat chased ${world.ledger.mochiChases} pest${world.ledger.mochiChases === 1 ? '' : 's'} · ${mochi.awake ? 'awake' : 'asleep'} ${mochiWhere} · REX the guard dog chased ${world.ledger.rexChases} · barked ${world.ledger.rexBarks}`, x0 + 28, footY + 104);
   ctx.font = 'bold 14px sans-serif';
   ctx.fillStyle = INK;
   ctx.fillText('Press L to close · the fair pays x1.5 on Day 21 · every number here is counted live from your garden.', x0 + 28, footY + 130);
@@ -1886,11 +2139,11 @@ function drawSeasonOver(ctx, world) {
   ctx.fillText('The fair has closed and the frost is on its way.', 640, 238);
   const l = world.ledger;
   const lines = [
-    `Coins in the purse: ${world.coins}`,
+    `Coins in the purse: ${world.coins} · cash in hand: ${usdString(world.usdCents)} (${l.cashedOut}c cashed out at 100c = $1.00)`,
     `Planted ${l.planted} · watered ${l.watered} · harvested ${l.harvested} · sold ${l.sold}`,
     `Spent ${l.spent}c on seed · earned ${l.earned}c at the stall (fair bonus +${l.fairBonus}c)`,
     `Hollow Bank — staked ${world.bank.staked}c · total interest ${world.bank.totalInterest}c`,
-    `Upgrades bought: ${l.upgrades} · Mochi chased ${l.mochiChases} pests`,
+    `Upgrades bought: ${l.upgrades} · Mochi chased ${l.mochiChases} pests · Rex chased ${l.rexChases} · barked ${l.rexBarks}`,
     `Wilted and composted: ${l.wiltedLost} · pests sprayed: ${l.sprayed}`,
     `Harvest left unsold: ${Object.values(world.harvest).reduce((a, b) => a + b, 0)} (worth 0 now — sell before the fair closes!)`,
   ];
@@ -1973,17 +2226,19 @@ export function drawGame(ctx, world, time) {
   drawHarvest(ctx, world, zones);
   drawMira(ctx, world, time);
   drawPip(ctx, world, time);
+  drawRex(ctx, world, time);
   // Mochi by Mira's feet when every bed is planted.
   if (world.mochi && world.mochi.bed === -1) {
     const footRect = { x: 150, y: 560, w: 60, h: 52 };
     drawMochi(ctx, world, footRect);
   }
-  // Message line on the grass strip at the foot of the beds.
+  // Message line on the grass strip at the foot of the beds — near the top
+  // of the strip, so Rex's name above his head (y 548) never meets it.
   if (world.messageTime < 6) {
     ctx.fillStyle = '#2e2118';
     ctx.font = 'bold 13px sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText(world.message.slice(0, 60), 216, 556);
+    ctx.fillText(world.message.slice(0, 60), 216, 530);
   }
   drawToolbar(ctx, world, zones);
   if (world.ledgerOpen) drawLedger(ctx, world, zones);

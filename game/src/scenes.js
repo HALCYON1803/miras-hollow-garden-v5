@@ -14,7 +14,7 @@
 import { CROP_IDS, CROPS, dearestRipeningCrop, plantable } from './plants.js';
 import { BED_LEVEL_GROWTH, DAY_SECONDS, SEASON_DAYS, WEATHER } from './settings.js';
 import { bedHash } from './soil.js';
-import { addFx, dawn, depositBank, freshWorld, harvestAt, plantAt, sprayAt, upgradeBed, upgradeCan, waterAt, withdrawBank } from './garden.js';
+import { addFx, cashOut, dawn, depositBank, freshWorld, harvestAt, plantAt, sprayAt, upgradeBed, upgradeCan, waterAt, withdrawBank } from './garden.js';
 import { daysLeft, seasonForDay, weatherForDay } from './clock.js';
 import { pestOnPlot } from './pests.js';
 import { logSale } from './ledger.js';
@@ -260,6 +260,9 @@ export function stageShot(name, world) {
     for (const i of ripeIdx) {
       if (!keepRipe.has(i)) harvestAt(world, i);
     }
+    // The fair morning cashes out 500c for $5.00 — the season's dollars,
+    // at the same fixed rate as every other shot, counted in the ledger.
+    cashOut(world, 500);
     // Mochi spends the fair morning awake by Mira's feet, not asleep on a
     // bed — the fair frame is hers to watch, not to nap through.
     world.mochi = { bed: -1, awake: true };
@@ -267,17 +270,26 @@ export function stageShot(name, world) {
     world.message = 'MARKET FAIR DAY — the stall pays x1.5! Sell it all!';
     world.messageTime = 0;
   } else if (name === 'harvest') {
+    // The harvest morning cashes out 100c for $1.00, so the dollars read
+    // on this shot too.
+    cashOut(world, 100);
     world.tool = 'harvest';
     world.message = 'Ripe everywhere! Harvest the ripe beds, then sell.';
     world.messageTime = 0;
   } else if (name === 'ledger') {
     // The ledger opens over the worked garden: every row counted live.
+    // It also cashes out 100c for $1.00, so the ledger's own cash-out
+    // line has something to count.
+    cashOut(world, 100);
     world.tool = 'water';
     world.ledgerOpen = true;
     world.message = 'Season Ledger — every crop, ripe day and fair price.';
     world.messageTime = 0;
   } else {
     // Cover: a working garden mid-season, can in hand, a pest Pip spotted.
+    // It cashes out 50c for $0.50 — the smallest conversion the purse
+    // can spare on day 9 — so the dollars read on the very first shot.
+    cashOut(world, 50);
     world.tool = 'water';
     world.message = 'Day 9 — beds at every stage, fair in 12 days.';
     world.messageTime = 0;

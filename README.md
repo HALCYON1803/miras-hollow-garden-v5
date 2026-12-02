@@ -1,4 +1,4 @@
-# MIRA'S HOLLOW V5 — 21-day season, 24 beds, 7 crops, 3 seasons, bed + can upgrades, Mochi the cat, Rex the guard dog, cash out to dollars, chibi characters, lifelike plants, 4 staged shots
+# MIRA'S HOLLOW V5 — 21-day season, 24 beds, 7 crops, 3 seasons, day + night, bed + can upgrades, Mochi the cat, Rex the guard dog, cash out to dollars, chibi characters, lifelike plants, 4 staged shots
 
 [![make.fun](https://make.fun/badge/best-gardening-game-20261201-2200.svg)](https://make.fun/bounty/best-gardening-game-20261201-2200)
 [![rank](https://make.fun/badge/best-gardening-game-20261201-2200/HALCYON1803/miras-hollow-garden-v5/rank.svg)](https://make.fun/bounty/best-gardening-game-20261201-2200)
@@ -59,6 +59,30 @@ every ripe bed, marked with a gold ✦.
   and his crow. (5) **Rex the guard dog** joins the garden: he barks at
   every pest Pip spots and chases the ones Mochi sleeps through, counted
   in the ledger — the second guard, beside Pip.
+
+- **Polish round 2 (same repo, 02/12 — three more asks after the user saw
+  the round-1 shots)**: (1) **every seedling shows**: the rotation never
+  planted the late crops at the right age, so only 3 of the 7 seedling
+  drawings appeared in the four frames — the scenes now showcase-plant
+  pepper + melon + berry on day 14 (Seedlings on the night harvest
+  frame), melon again day 18 and squash day 19 (Seedlings on the market
+  frame), all through the real planting rule, so all seven drawings
+  appear somewhere. (A first cut planted pepper on day 12 for the ledger
+  frame — the state was right but the ledger is a full-screen modal, so
+  the bed was never visible; showcase targets must be frames where the
+  beds are on screen.) (2) **Day and night**: night is
+  the last quarter of the day dial (clock.js: dayTime ≥ 0.75 × 75s) — the
+  harvest shot is night (0.88), with a dark-blue sky, moon and craters
+  behind Mira, stars, fireflies over the beds, a lamp post and Pip's
+  glowing lantern; the HUD says ☾ NIGHT beside the seconds-to-dawn and
+  the day dial fills moonlight-blue; the other three shots stay day.
+  (3) **Pip and Rex redrawn again, from scratch** — the user called both
+  "painfully ugly" after round 1: Pip's face was one flat straw-yellow
+  disc, so it is CREAM now, a quarter bigger, with eyes a third bigger,
+  big blush, a wider hat, bigger patches and a real bird for a crow;
+  Rex's ears hang long and clearly floppy (dark outside, lighter inside),
+  his eyes are huge, his muzzle is bigger with a shiny nose and a pink
+  tongue out, and his tail is thick with a white tip.
 
 ## What changed in V4 (vs V3)
 

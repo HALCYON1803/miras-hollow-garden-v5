@@ -26,7 +26,7 @@
 import { CANVAS_HEIGHT, CANVAS_WIDTH, DAY_SECONDS, GARDEN, MARKET_DAY, MIRA, PANEL, PLOT_COLS, PLOT_ROWS, RECEIPT, SEASON_DAYS, TOOLBAR, TOOL_CLEAR, TOOL_HARVEST, TOOL_PLANT, TOOL_SPRAY, TOOL_WATER, WEATHER, BED_UPGRADE_COSTS } from './settings.js';
 import { CROPS, CROP_IDS, growthStage, lockReason, sellPrice, stageName } from './plants.js';
 import { bankSummary, basketValue, fairNote, ledgerExpectedFair, nextJob, usdString } from './ledger.js';
-import { marketCountdown, isMarketDay, seasonForDay } from './clock.js';
+import { marketCountdown, isMarketDay, seasonForDay, isNight, dayPhaseLabel } from './clock.js';
 import { bedHash, soilScore } from './soil.js';
 import { PEST_KINDS, pestOnPlot, visiblePests } from './pests.js';
 import { bankPendingInterest, finalGrade } from './garden.js';
@@ -1322,358 +1322,466 @@ function drawMira(ctx, world, time) {
  * hat with a proper flower and his crow, and a heavily patched shirt whose
  * stitching you can actually see. Same post, same wave, same name and job
  * — only the drawing changed, so he reads as a friend at small size too. */
+/** Pip the scarecrow — REDRAWN round 2, from scratch, because the user
+ * called the round-1 version "painfully ugly" and he was right: the face
+ * was one flat straw-yellow disc (face = hat = straw, so nothing read as
+ * a face), the eyes were goggles, and the body was a dark-blue robot
+ * rectangle with two tiny square patches. The fix is contrast and scale:
+ * a CREAM face (not straw), a head a quarter bigger, eyes a third bigger
+ * with double highlights and lashes, big round blush, a wide tilted hat
+ * with a band and a flower, big patches with stitching you can see, and a
+ * glowing lantern in his resting hand — so he reads as a CHARACTER at
+ * shot scale, the way Mira does, not a flat icon. He is ~120px tall now
+ * (hat top y 522, clear of the beds' bottom at 512) and his name stays
+ * to his left, clear of his waving arm. */
 function drawPip(ctx, world, time) {
   const x = 800;
   const base = 628;
+  const night = isNight(world.season);
   const sway = Math.sin(time * 1.3) * 2;
   const wave = Math.sin(time * 2.2) * 3;
   // Shadow.
-  ctx.fillStyle = 'rgba(0,0,0,0.18)';
+  ctx.fillStyle = night ? 'rgba(0,0,0,0.35)' : 'rgba(0,0,0,0.18)';
   ctx.beginPath();
-  ctx.ellipse(x, base - 4, 42, 7, 0, 0, Math.PI * 2);
+  ctx.ellipse(x, base - 4, 48, 8, 0, 0, Math.PI * 2);
   ctx.fill();
-  // Post + crossbar, behind him.
+  // Post + crossbar, behind him — taller now, to hold the bigger body.
   ctx.strokeStyle = '#6b4a2a';
-  ctx.lineWidth = 5;
+  ctx.lineWidth = 6;
   ctx.beginPath();
   ctx.moveTo(x, base - 6);
-  ctx.lineTo(x, base - 64);
-  ctx.moveTo(x - 26, base - 32);
-  ctx.lineTo(x + 26, base - 32);
+  ctx.lineTo(x, base - 72);
+  ctx.moveTo(x - 30, base - 38);
+  ctx.lineTo(x + 30, base - 38);
   ctx.stroke();
-  // Straw-stuffed trousers + tuft feet.
+  // Straw-stuffed trousers + tuft feet, bigger and rounder.
   ctx.fillStyle = '#8a6b3f';
-  roundRect(ctx, x - 14, base - 16, 28, 12, 4);
+  roundRect(ctx, x - 16, base - 18, 32, 14, 6);
   ctx.fill();
   ctx.fillStyle = '#e8c95a';
   ctx.beginPath();
-  ctx.arc(x - 8, base - 5, 4, 0, Math.PI * 2);
-  ctx.arc(x + 8, base - 5, 4, 0, Math.PI * 2);
+  ctx.arc(x - 9, base - 5, 5, 0, Math.PI * 2);
+  ctx.arc(x + 9, base - 5, 5, 0, Math.PI * 2);
   ctx.fill();
-  // Straw tufts poking out of the trouser cuffs.
+  // Straw tufts poking out of the trouser cuffs, thick enough to see.
   ctx.strokeStyle = '#e8c95a';
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 2.5;
   ctx.beginPath();
-  ctx.moveTo(x - 12, base - 16);
-  ctx.lineTo(x - 16, base - 10);
-  ctx.moveTo(x + 12, base - 16);
-  ctx.lineTo(x + 16, base - 10);
+  ctx.moveTo(x - 14, base - 18);
+  ctx.lineTo(x - 19, base - 11);
+  ctx.moveTo(x + 14, base - 18);
+  ctx.lineTo(x + 19, base - 11);
   ctx.stroke();
-  // Patched shirt, with a soft gradient, buttons, a collar and a red
-  // neckerchief — and stitching you can see: dashed seams around every
-  // patch, because a scarecrow wears his repairs.
-  const shirtGrad = ctx.createLinearGradient(x - 21, base - 40, x + 21, base - 14);
+  // Patched shirt, with a soft gradient — rounder and wider now, so the
+  // patches are BIG (15px, not 10px) with dashed stitching you can see at
+  // shot scale, because a scarecrow wears his repairs on the outside.
+  const shirtGrad = ctx.createLinearGradient(x - 26, base - 46, x + 26, base - 16);
   shirtGrad.addColorStop(0, '#5a7d99');
   shirtGrad.addColorStop(1, '#3d5a73');
   ctx.fillStyle = shirtGrad;
-  roundRect(ctx, x - 21, base - 40, 42, 26, 5);
+  roundRect(ctx, x - 26, base - 46, 52, 30, 8);
   ctx.fill();
   ctx.fillStyle = '#c96f4a';
-  ctx.fillRect(x - 14, base - 34, 11, 11);
+  ctx.fillRect(x - 19, base - 41, 15, 15);
   ctx.fillStyle = CREAM;
-  ctx.fillRect(x + 4, base - 26, 10, 10);
+  ctx.fillRect(x + 5, base - 32, 14, 14);
   ctx.strokeStyle = '#f7ead0';
-  ctx.lineWidth = 1.2;
+  ctx.lineWidth = 1.5;
   ctx.setLineDash([3, 2]);
-  ctx.strokeRect(x - 14, base - 34, 11, 11);
-  ctx.strokeRect(x + 4, base - 26, 10, 10);
+  ctx.strokeRect(x - 19, base - 41, 15, 15);
+  ctx.strokeRect(x + 5, base - 32, 14, 14);
   ctx.setLineDash([]);
   ctx.fillStyle = '#2e2118';
   ctx.beginPath();
-  ctx.arc(x, base - 34, 1.8, 0, Math.PI * 2);
-  ctx.arc(x, base - 27, 1.8, 0, Math.PI * 2);
+  ctx.arc(x, base - 40, 2.2, 0, Math.PI * 2);
+  ctx.arc(x, base - 32, 2.2, 0, Math.PI * 2);
   ctx.fill();
+  // A big red neckerchief, and straw poking out of the collar.
   ctx.fillStyle = '#d9381e';
   ctx.beginPath();
-  ctx.moveTo(x - 9, base - 40);
-  ctx.lineTo(x + 9, base - 40);
-  ctx.lineTo(x, base - 30);
+  ctx.moveTo(x - 12, base - 46);
+  ctx.lineTo(x + 12, base - 46);
+  ctx.lineTo(x, base - 32);
   ctx.closePath();
   ctx.fill();
-  // Left arm raised, waving; right arm resting on the crossbar.
-  ctx.strokeStyle = '#4a6b8a';
-  ctx.lineWidth = 7;
+  ctx.strokeStyle = '#e8c95a';
+  ctx.lineWidth = 2.5;
   ctx.beginPath();
-  ctx.moveTo(x - 19, base - 36);
-  ctx.lineTo(x - 34, base - 52 + wave);
-  ctx.moveTo(x + 19, base - 36);
-  ctx.lineTo(x + 26, base - 32);
+  ctx.moveTo(x - 10, base - 46);
+  ctx.lineTo(x - 14, base - 52);
+  ctx.moveTo(x + 10, base - 46);
+  ctx.lineTo(x + 14, base - 52);
+  ctx.stroke();
+  // Left arm raised, waving, thick enough to read; right arm down, holding
+  // a glowing lantern — the second lamp of the night scene, in his hand.
+  ctx.strokeStyle = '#4a6b8a';
+  ctx.lineWidth = 9;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(x - 24, base - 42);
+  ctx.lineTo(x - 42, base - 60 + wave);
+  ctx.moveTo(x + 24, base - 42);
+  ctx.lineTo(x + 30, base - 34);
   ctx.stroke();
   ctx.fillStyle = '#e8c95a';
   ctx.beginPath();
-  ctx.arc(x - 36, base - 54 + wave, 7, 0, Math.PI * 2);
-  ctx.arc(x + 28, base - 32, 6, 0, Math.PI * 2);
+  ctx.arc(x - 44, base - 62 + wave, 8, 0, Math.PI * 2);
   ctx.fill();
   // Waving motion ticks beside the raised hand.
   ctx.strokeStyle = '#8a6b3f';
-  ctx.lineWidth = 1.5;
+  ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(x - 46, base - 58 + wave);
-  ctx.lineTo(x - 42, base - 62 + wave);
-  ctx.moveTo(x - 48, base - 50 + wave);
-  ctx.lineTo(x - 43, base - 50 + wave);
+  ctx.moveTo(x - 56, base - 68 + wave);
+  ctx.lineTo(x - 51, base - 73 + wave);
+  ctx.moveTo(x - 58, base - 58 + wave);
+  ctx.lineTo(x - 52, base - 58 + wave);
   ctx.stroke();
-  // Head: a bigger round straw face — chibi, like Mira's, so the two of
-  // them belong to the same garden. Soft radial shading, thin outline.
-  const faceGrad = ctx.createRadialGradient(x - 7, base - 66, 3, x, base - 58, 26);
-  faceGrad.addColorStop(0, '#fdf0c8');
-  faceGrad.addColorStop(1, '#e8c95a');
+  // The lantern: warm glass, a dark cap, and a halo of light — brighter
+  // at night, a soft glow by day, so his hand is a lamp either way.
+  const halo = ctx.createRadialGradient(x + 32, base - 22, 2, x + 32, base - 22, night ? 34 : 22);
+  halo.addColorStop(0, night ? 'rgba(255,214,120,0.55)' : 'rgba(255,214,120,0.28)');
+  halo.addColorStop(1, 'rgba(255,214,120,0)');
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(x + 32, base - 22, night ? 34 : 22, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#3d2b1a';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x + 30, base - 34);
+  ctx.lineTo(x + 32, base - 30);
+  ctx.stroke();
+  ctx.fillStyle = '#3d2b1a';
+  ctx.fillRect(x + 26, base - 32, 12, 4);
+  ctx.fillStyle = '#ffd978';
+  roundRect(ctx, x + 26, base - 28, 12, 14, 3);
+  ctx.fill();
+  ctx.fillStyle = '#fff6df';
+  ctx.beginPath();
+  ctx.arc(x + 29, base - 24, 2.5, 0, Math.PI * 2);
+  ctx.fill();
+  // Head: a CREAM face now, not straw — the round-1 face was straw-yellow
+  // like the hat, so the whole head read as one yellow blob. Cream against
+  // the yellow hat is a face. Bigger (r 30), soft radial shading, thin
+  // outline, like Mira's.
+  const faceGrad = ctx.createRadialGradient(x - 9, base - 76, 4, x, base - 66, 32);
+  faceGrad.addColorStop(0, '#fff6df');
+  faceGrad.addColorStop(1, '#f7dc9a');
   ctx.fillStyle = faceGrad;
   ctx.beginPath();
-  ctx.arc(x, base - 58, 24, 0, Math.PI * 2);
+  ctx.arc(x, base - 66, 30, 0, Math.PI * 2);
   ctx.fill();
   ctx.strokeStyle = 'rgba(150,110,40,0.5)';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.arc(x, base - 58, 24, 0, Math.PI * 2);
+  ctx.arc(x, base - 66, 30, 0, Math.PI * 2);
   ctx.stroke();
-  // Straw hair tufts at the temples and the chin.
+  // Straw hair tufts at the temples, thick and clearly straw, angled UP
+  // — the round-2 first pass also had a horizontal pair at the cheeks,
+  // which read as yellow whiskers, so they are gone: straw sticks out of
+  // a scarecrow's hat, not his cheeks.
   ctx.strokeStyle = '#e8c95a';
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 2.5;
   ctx.beginPath();
-  ctx.moveTo(x - 22, base - 62);
-  ctx.lineTo(x - 29, base - 68);
-  ctx.moveTo(x + 22, base - 62);
-  ctx.lineTo(x + 29, base - 68);
-  ctx.moveTo(x - 8, base - 36);
-  ctx.lineTo(x - 11, base - 30);
-  ctx.moveTo(x + 8, base - 36);
-  ctx.lineTo(x + 11, base - 30);
+  ctx.moveTo(x - 28, base - 70);
+  ctx.lineTo(x - 36, base - 80);
+  ctx.moveTo(x + 28, base - 70);
+  ctx.lineTo(x + 36, base - 80);
   ctx.stroke();
-  // Big bright eyes with glints and lashes, soft brows, a little orange nose.
+  // HUGE glossy eyes, a third bigger than round 1: white, big brown
+  // irises, black pupils, TWO highlights each, three lashes at the outer
+  // corners, soft brows above.
   for (const s of [-1, 1]) {
     ctx.fillStyle = '#fff';
     ctx.beginPath();
-    ctx.ellipse(x + s * 9, base - 60, 6, 8, 0, 0, Math.PI * 2);
+    ctx.ellipse(x + s * 11, base - 68, 8, 11, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#4a2c14';
     ctx.beginPath();
-    ctx.arc(x + s * 9, base - 59, 4, 0, Math.PI * 2);
+    ctx.arc(x + s * 11, base - 67, 5.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#fff';
     ctx.beginPath();
-    ctx.arc(x + s * 9 - 1.5, base - 61, 1.8, 0, Math.PI * 2);
-    ctx.arc(x + s * 9 + 1.5, base - 57, 1, 0, Math.PI * 2);
+    ctx.arc(x + s * 11 - 2, base - 69, 2.2, 0, Math.PI * 2);
+    ctx.arc(x + s * 11 + 2, base - 64, 1.2, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = '#2e2118';
-    ctx.lineWidth = 1.2;
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.moveTo(x + s * 9 - 4, base - 67);
-    ctx.lineTo(x + s * 9 - 6, base - 70);
-    ctx.moveTo(x + s * 9 + 1, base - 68);
-    ctx.lineTo(x + s * 9 + 1, base - 71);
+    ctx.moveTo(x + s * 11 - 5, base - 78);
+    ctx.lineTo(x + s * 11 - 8, base - 82);
+    ctx.moveTo(x + s * 11 + 1, base - 79);
+    ctx.lineTo(x + s * 11 + 1, base - 83);
+    ctx.moveTo(x + s * 11 + 6, base - 78);
+    ctx.lineTo(x + s * 11 + 9, base - 81);
     ctx.stroke();
   }
   ctx.strokeStyle = '#5a4632';
-  ctx.lineWidth = 1.5;
+  ctx.lineWidth = 1.8;
   ctx.beginPath();
-  ctx.moveTo(x - 14, base - 70);
-  ctx.lineTo(x - 4, base - 71);
-  ctx.moveTo(x + 4, base - 71);
-  ctx.lineTo(x + 14, base - 70);
+  ctx.moveTo(x - 17, base - 82);
+  ctx.lineTo(x - 5, base - 83);
+  ctx.moveTo(x + 5, base - 83);
+  ctx.lineTo(x + 17, base - 82);
   ctx.stroke();
+  // A little orange nose, a stitched smile with its stitches, and BIG
+  // round rosy cheeks — the three things that make a scarecrow friendly.
   ctx.fillStyle = '#e8821e';
   ctx.beginPath();
-  ctx.moveTo(x - 3.5, base - 56);
-  ctx.lineTo(x + 3.5, base - 56);
-  ctx.lineTo(x, base - 50);
+  ctx.moveTo(x - 4.5, base - 62);
+  ctx.lineTo(x + 4.5, base - 62);
+  ctx.lineTo(x, base - 54);
   ctx.closePath();
   ctx.fill();
-  // Stitched smile, with its stitches, and strong rosy cheeks.
   ctx.strokeStyle = '#5a4632';
-  ctx.lineWidth = 1.5;
+  ctx.lineWidth = 1.8;
   ctx.beginPath();
-  ctx.arc(x, base - 55, 9, 0.15 * Math.PI, 0.85 * Math.PI);
+  ctx.arc(x, base - 61, 11, 0.15 * Math.PI, 0.85 * Math.PI);
   ctx.stroke();
   ctx.beginPath();
-  ctx.moveTo(x - 7, base - 53);
-  ctx.lineTo(x - 7, base - 49);
-  ctx.moveTo(x, base - 51);
-  ctx.lineTo(x, base - 47);
-  ctx.moveTo(x + 7, base - 53);
-  ctx.lineTo(x + 7, base - 49);
+  ctx.moveTo(x - 8, base - 59);
+  ctx.lineTo(x - 8, base - 54);
+  ctx.moveTo(x, base - 57);
+  ctx.lineTo(x, base - 52);
+  ctx.moveTo(x + 8, base - 59);
+  ctx.lineTo(x + 8, base - 54);
   ctx.stroke();
-  ctx.fillStyle = 'rgba(242,120,120,0.85)';
+  ctx.fillStyle = 'rgba(242,120,120,0.9)';
   ctx.beginPath();
-  ctx.arc(x - 15, base - 53, 5, 0, Math.PI * 2);
-  ctx.arc(x + 15, base - 53, 5, 0, Math.PI * 2);
+  ctx.arc(x - 19, base - 59, 6.5, 0, Math.PI * 2);
+  ctx.arc(x + 19, base - 59, 6.5, 0, Math.PI * 2);
   ctx.fill();
-  // Straw hat, tilted with his sway, a flower in the band, and his crow.
+  // Straw hat, wide and tilted with his sway — a brim you can see, a
+  // crown, a brown band, straw texture lines, and a bigger flower.
   ctx.fillStyle = '#e8c95a';
   ctx.beginPath();
-  ctx.ellipse(x + sway, base - 80, 33, 7, 0, 0, Math.PI * 2);
+  ctx.ellipse(x + sway, base - 90, 40, 8, 0, 0, Math.PI * 2);
   ctx.fill();
-  roundRect(ctx, x - 13 + sway, base - 94, 26, 15, 5);
+  ctx.strokeStyle = 'rgba(150,110,40,0.6)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(x - 30 + sway, base - 92);
+  ctx.lineTo(x - 12 + sway, base - 90);
+  ctx.moveTo(x + 12 + sway, base - 90);
+  ctx.lineTo(x + 30 + sway, base - 92);
+  ctx.stroke();
+  roundRect(ctx, x - 16 + sway, base - 106, 32, 18, 6);
   ctx.fillStyle = '#e8c95a';
   ctx.fill();
   ctx.fillStyle = '#8a5a2a';
-  ctx.fillRect(x - 13 + sway, base - 85, 26, 5);
-  // The flower: five white petals around a gold centre.
+  ctx.fillRect(x - 16 + sway, base - 96, 32, 6);
+  // The flower: five white petals around a gold centre, bigger now.
   ctx.fillStyle = '#fff6df';
   for (let i = 0; i < 5; i += 1) {
     const a = -Math.PI / 2 + i * (Math.PI * 2 / 5);
     ctx.beginPath();
-    ctx.arc(x + 11 + sway + Math.cos(a) * 4, base - 87 + Math.sin(a) * 4, 2.6, 0, Math.PI * 2);
+    ctx.arc(x + 14 + sway + Math.cos(a) * 5, base - 99 + Math.sin(a) * 5, 3.4, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.fillStyle = '#f2c230';
   ctx.beginPath();
-  ctx.arc(x + 11 + sway, base - 87, 2.4, 0, Math.PI * 2);
+  ctx.arc(x + 14 + sway, base - 99, 3, 0, Math.PI * 2);
   ctx.fill();
-  // The crow on his brim, with a beak and a watchful eye.
+  // The crow on his brim — a real bird now, not a black blob: round body,
+  // a head with an ORANGE beak (the beak is what reads as a bird at shot
+  // scale — black on black does not) and a watchful eye, a wing line, a
+  // tail feather.
   ctx.fillStyle = '#2e2118';
   ctx.beginPath();
-  ctx.ellipse(x + 28 + sway, base - 84, 6.5, 4, -0.3, 0, Math.PI * 2);
+  ctx.ellipse(x + 33 + sway, base - 96, 10, 7, -0.25, 0, Math.PI * 2);
   ctx.fill();
   ctx.beginPath();
-  ctx.arc(x + 32 + sway, base - 87, 2.8, 0, Math.PI * 2);
+  ctx.arc(x + 40 + sway, base - 101, 4.5, 0, Math.PI * 2);
   ctx.fill();
+  ctx.fillStyle = '#e8821e';
   ctx.beginPath();
-  ctx.moveTo(x + 34 + sway, base - 87);
-  ctx.lineTo(x + 38 + sway, base - 86);
-  ctx.lineTo(x + 34 + sway, base - 85);
+  ctx.moveTo(x + 43 + sway, base - 101);
+  ctx.lineTo(x + 50 + sway, base - 99);
+  ctx.lineTo(x + 43 + sway, base - 98);
   ctx.closePath();
   ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.arc(x + 32 + sway, base - 96, 5, 0.3, 1.8);
+  ctx.stroke();
   ctx.fillStyle = '#fff';
   ctx.beginPath();
-  ctx.arc(x + 32 + sway, base - 88, 0.9, 0, Math.PI * 2);
+  ctx.arc(x + 40 + sway, base - 102, 1.8, 0, Math.PI * 2);
   ctx.fill();
-  // Name + job, to his left, clear of Mira's lines and the message.
-  ctx.fillStyle = '#2e2118';
+  // Name + job, to his left, clear of his waving arm and of the message —
+  // cream at night, dark by day.
+  ctx.fillStyle = night ? '#fff6df' : '#2e2118';
   ctx.font = 'bold 12px sans-serif';
   ctx.textAlign = 'right';
-  ctx.fillText('Pip the scarecrow', x - 44, base - 40);
+  ctx.fillText('Pip the scarecrow', x - 48, base - 36);
   ctx.font = '11px sans-serif';
-  ctx.fillStyle = '#4a3a28';
-  ctx.fillText('GUARD — spots pests 2 days early', x - 44, base - 24);
+  ctx.fillStyle = night ? '#e8e0c8' : '#4a3a28';
+  ctx.fillText('GUARD — spots pests 2 days early', x - 48, base - 20);
 }
 
-/** Rex the guard dog, in the same cute-chibi style as Mira and Pip: a big
- * head on a small sitting body, huge glossy eyes, blush, floppy ears, a
- * red collar with a gold tag, and a tail that wags with the clock. He
- * patrols the strip under the beds, between the message line and Pip —
- * the second guard of the garden. He barks at every pest Pip spots and
- * chases the ones Mochi sleeps through (see garden.js: rexBark, rexChase),
- * so he is a rule, not a decoration. He sits at x 545, mid-strip, so his
- * head, body and wagging tail never reach Pip's name on the left — and his
- * name sits above his head, clear of the message line above it. */
+/** Rex the guard dog — REDRAWN round 2, from scratch, because the user
+ * called the round-1 version "painfully ugly" too, and he was right: the
+ * head was small, the ears were two dark blobs that merged into the head
+ * outline, the muzzle was a small cream smudge, and the tail was a thin
+ * brown stick. The fix is the same as Pip's — bigger head, bolder
+ * features, real contrast: LONG floppy ears that hang clearly beside the
+ * face (dark outside, lighter inside), HUGE eyes, a big cream muzzle with
+ * a shiny black nose and a pink tongue sticking out, a thick wagging tail
+ * with a white tip, a red collar with a round gold tag. He is wider now,
+ * not taller — his head stays under his name lines, which move up 4px so
+ * they never meet his ears. Same role, same spot, same rules (garden.js:
+ * rexBark, rexChase). */
 function drawRex(ctx, world, time) {
   const x = 545;
   const base = 626;
+  const night = isNight(world.season);
   const wag = Math.sin(time * 3.2) * 0.5;
   const bob = Math.sin(time * 1.6) * 1.5;
   // Shadow.
-  ctx.fillStyle = 'rgba(0,0,0,0.18)';
+  ctx.fillStyle = night ? 'rgba(0,0,0,0.35)' : 'rgba(0,0,0,0.18)';
   ctx.beginPath();
-  ctx.ellipse(x, base - 2, 30, 6, 0, 0, Math.PI * 2);
+  ctx.ellipse(x, base - 2, 36, 7, 0, 0, Math.PI * 2);
   ctx.fill();
-  // Wagging tail, curled up behind him.
+  // Wagging tail, thick and curled high behind him, white tip.
   ctx.strokeStyle = '#c98f4e';
-  ctx.lineWidth = 5;
+  ctx.lineWidth = 7;
   ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.moveTo(x + 20, base - 12);
-  ctx.quadraticCurveTo(x + 30, base - 22 - wag * 8, x + 24, base - 34 - wag * 6);
+  ctx.moveTo(x + 22, base - 14);
+  ctx.quadraticCurveTo(x + 34, base - 26 - wag * 10, x + 26, base - 40 - wag * 8);
   ctx.stroke();
   ctx.fillStyle = '#fff6df';
   ctx.beginPath();
-  ctx.arc(x + 24, base - 34 - wag * 6, 3.5, 0, Math.PI * 2);
+  ctx.arc(x + 26, base - 40 - wag * 8, 4.5, 0, Math.PI * 2);
   ctx.fill();
-  // Sitting body: haunches, a cream chest, two front paws.
-  const bodyGrad = ctx.createLinearGradient(x - 18, base - 34, x + 18, base);
+  // Sitting body: wide haunches, a big cream chest, two front paws.
+  const bodyGrad = ctx.createLinearGradient(x - 22, base - 38, x + 22, base);
   bodyGrad.addColorStop(0, '#e8b26a');
   bodyGrad.addColorStop(1, '#c98f4e');
   ctx.fillStyle = bodyGrad;
   ctx.beginPath();
-  ctx.ellipse(x, base - 16, 19, 16, 0, 0, Math.PI * 2);
+  ctx.ellipse(x, base - 18, 23, 18, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = '#fff6df';
   ctx.beginPath();
-  ctx.ellipse(x - 4, base - 14, 10, 11, 0, 0, Math.PI * 2);
+  ctx.ellipse(x - 4, base - 16, 12, 13, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = '#e8b26a';
   ctx.beginPath();
-  ctx.ellipse(x - 9, base - 4, 6, 4, 0, 0, Math.PI * 2);
-  ctx.ellipse(x + 5, base - 4, 6, 4, 0, 0, Math.PI * 2);
+  ctx.ellipse(x - 10, base - 4, 7, 4.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(x + 6, base - 4, 7, 4.5, 0, 0, Math.PI * 2);
   ctx.fill();
-  // Head: big and round, sitting on the body, facing the beds.
-  const headGrad = ctx.createRadialGradient(x - 8, base - 48, 3, x - 2, base - 40, 22);
+  // Head: big and round (r 25 now), sitting on the body, facing the beds.
+  const headGrad = ctx.createRadialGradient(x - 10, base - 52, 4, x - 2, base - 42, 26);
   headGrad.addColorStop(0, '#f7d9a0');
   headGrad.addColorStop(1, '#e8b26a');
   ctx.fillStyle = headGrad;
   ctx.beginPath();
-  ctx.arc(x - 2, base - 40 + bob, 21, 0, Math.PI * 2);
+  ctx.arc(x - 2, base - 42 + bob, 25, 0, Math.PI * 2);
   ctx.fill();
   ctx.strokeStyle = 'rgba(150,100,40,0.45)';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.arc(x - 2, base - 40 + bob, 21, 0, Math.PI * 2);
+  ctx.arc(x - 2, base - 42 + bob, 25, 0, Math.PI * 2);
   ctx.stroke();
-  // Floppy ears, hanging beside the head.
-  ctx.fillStyle = '#a86f35';
-  ctx.beginPath();
-  ctx.ellipse(x - 20, base - 42 + bob, 6, 12, 0.35, 0, Math.PI * 2);
-  ctx.ellipse(x + 16, base - 42 + bob, 6, 12, -0.35, 0, Math.PI * 2);
-  ctx.fill();
-  // Cream muzzle, dark nose, happy open mouth.
+  // LONG floppy ears, hanging clearly beside the head — dark outside,
+  // lighter inside, so they read as ears and not as head smudges.
+  for (const s of [-1, 1]) {
+    ctx.fillStyle = '#8a5a26';
+    ctx.beginPath();
+    ctx.ellipse(x - 2 + s * 24, base - 44 + bob, 7, 15, s * 0.35, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#c98f4e';
+    ctx.beginPath();
+    ctx.ellipse(x - 2 + s * 24, base - 42 + bob, 3.5, 9, s * 0.35, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // A white blaze down the forehead, between the eyes.
   ctx.fillStyle = '#fff6df';
   ctx.beginPath();
-  ctx.ellipse(x - 4, base - 30 + bob, 10, 7, 0, 0, Math.PI * 2);
+  ctx.ellipse(x - 4, base - 56 + bob, 4, 8, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // BIG cream muzzle, a shiny black nose, and a happy open mouth with
+  // a pink tongue sticking out — the tongue is what makes a dog a dog.
+  ctx.fillStyle = '#fff6df';
+  ctx.beginPath();
+  ctx.ellipse(x - 4, base - 30 + bob, 13, 9, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = '#3d2b1a';
   ctx.beginPath();
-  ctx.ellipse(x - 4, base - 36 + bob, 5, 3.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(x - 4, base - 37 + bob, 6, 4.5, 0, 0, Math.PI * 2);
   ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  ctx.arc(x - 6, base - 39 + bob, 1.6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#f28a8a';
+  ctx.beginPath();
+  ctx.ellipse(x - 4, base - 23 + bob, 5, 6.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#c96a6a';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(x - 4, base - 27 + bob);
+  ctx.lineTo(x - 4, base - 20 + bob);
+  ctx.stroke();
   ctx.strokeStyle = '#5a4632';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.moveTo(x - 4, base - 32 + bob);
-  ctx.lineTo(x - 4, base - 28 + bob);
-  ctx.arc(x - 4, base - 27 + bob, 3.5, Math.PI, 0);
+  ctx.lineTo(x - 4, base - 29 + bob);
+  ctx.arc(x - 9, base - 27 + bob, 4.5, Math.PI * 1.1, Math.PI * 0.4, true);
   ctx.stroke();
-  // Big glossy eyes with highlights and lashes, strong blush.
+  // HUGE glossy eyes with double highlights and lashes, strong blush.
   for (const s of [-1, 1]) {
     ctx.fillStyle = '#fff';
     ctx.beginPath();
-    ctx.ellipse(x - 4 + s * 9, base - 46 + bob, 5, 6.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(x - 4 + s * 11, base - 48 + bob, 7, 9.5, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#4a2c14';
     ctx.beginPath();
-    ctx.arc(x - 4 + s * 9, base - 45 + bob, 3.2, 0, Math.PI * 2);
+    ctx.arc(x - 4 + s * 11, base - 47 + bob, 4.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#fff';
     ctx.beginPath();
-    ctx.arc(x - 4 + s * 9 - 1.2, base - 47 + bob, 1.5, 0, Math.PI * 2);
+    ctx.arc(x - 4 + s * 11 - 1.8, base - 49 + bob, 1.8, 0, Math.PI * 2);
+    ctx.arc(x - 4 + s * 11 + 1.8, base - 45 + bob, 1, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = '#2e2118';
-    ctx.lineWidth = 1.2;
+    ctx.lineWidth = 1.3;
     ctx.beginPath();
-    ctx.moveTo(x - 4 + s * 9 - 3, base - 52 + bob);
-    ctx.lineTo(x - 4 + s * 9 - 5, base - 55 + bob);
+    ctx.moveTo(x - 4 + s * 11 - 4, base - 56 + bob);
+    ctx.lineTo(x - 4 + s * 11 - 6, base - 59 + bob);
+    ctx.moveTo(x - 4 + s * 11 + 2, base - 57 + bob);
+    ctx.lineTo(x - 4 + s * 11 + 2, base - 60 + bob);
     ctx.stroke();
   }
-  ctx.fillStyle = 'rgba(242,120,120,0.8)';
+  ctx.fillStyle = 'rgba(242,120,120,0.85)';
   ctx.beginPath();
-  ctx.arc(x - 18, base - 36 + bob, 4.5, 0, Math.PI * 2);
-  ctx.arc(x + 12, base - 36 + bob, 4.5, 0, Math.PI * 2);
+  ctx.arc(x - 22, base - 36 + bob, 5.5, 0, Math.PI * 2);
+  ctx.arc(x + 14, base - 36 + bob, 5.5, 0, Math.PI * 2);
   ctx.fill();
-  // Red collar with a gold tag.
+  // Red collar with a round gold tag.
   ctx.fillStyle = '#d9381e';
-  ctx.fillRect(x - 18, base - 24 + bob, 32, 5);
+  ctx.fillRect(x - 20, base - 24 + bob, 36, 6);
   ctx.fillStyle = '#f2c230';
   ctx.beginPath();
-  ctx.arc(x - 2, base - 17 + bob, 3.5, 0, Math.PI * 2);
+  ctx.arc(x - 2, base - 16 + bob, 4.5, 0, Math.PI * 2);
   ctx.fill();
-  // Name + job, above his head, clear of the message line above and of
-  // Pip's name to the right: two short lines, no bob, so they never drift
-  // into either neighbour.
-  ctx.fillStyle = '#2e2118';
+  ctx.fillStyle = '#fff6df';
+  ctx.beginPath();
+  ctx.arc(x - 3.5, base - 17.5 + bob, 1.4, 0, Math.PI * 2);
+  ctx.fill();
+  // Name + job, above his head, moved up 4px so they never meet his ears
+  // — cream at night, dark by day, no bob, so they never drift.
+  ctx.fillStyle = night ? '#fff6df' : '#2e2118';
   ctx.font = 'bold 11px sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('🐕 REX', x, base - 78);
+  ctx.fillText('🐕 REX', x, base - 82);
   ctx.font = '9px sans-serif';
-  ctx.fillStyle = '#4a3a28';
-  ctx.fillText('guard dog · on patrol', x, base - 66);
+  ctx.fillStyle = night ? '#e8e0c8' : '#4a3a28';
+  ctx.fillText('guard dog · on patrol', x, base - 70);
 }
 
 /** The Hollow Bank, in the top bar: the stake, the day's pay at 4% on the
@@ -1750,7 +1858,7 @@ function drawTopBar(ctx, world) {
   ctx.fillText('🌻 MIRA\u2019S HOLLOW', 24, 34);
   ctx.fillStyle = '#f7ead0';
   ctx.font = '14px sans-serif';
-  ctx.fillText(`The last garden in Hollow Vale. · ${WEATHER[s.weather].label} ${s.weather === 'rain' ? '🌧' : s.weather === 'sunny' ? '☀️' : '☁️'}`, 24, 58);
+  ctx.fillText(`The last garden in Hollow Vale. · ${WEATHER[s.weather].label} ${isNight(s) ? '🌙' : s.weather === 'rain' ? '🌧' : s.weather === 'sunny' ? '☀️' : '☁️'}`, 24, 58);
   // The big-type season clock, centred left of the bank box. The season word
   // is drawn in its own colour; the segments are measured so the whole line
   // stays centred.
@@ -1773,12 +1881,16 @@ function drawTopBar(ctx, world) {
   ctx.fillText(segC, sx, 36);
   ctx.fillStyle = 'rgba(255,255,255,0.25)';
   ctx.fillRect(440, 46, 400, 10);
-  ctx.fillStyle = '#7ed957';
+  // The dial fills green by day, moonlight blue at night — the same dial,
+  // a different light, so the night reads on the clock itself.
+  ctx.fillStyle = isNight(s) ? '#7fb0e8' : '#7ed957';
   ctx.fillRect(440, 46, 400 * (s.dayTime / DAY_SECONDS), 10);
   ctx.fillStyle = '#f7ead0';
   ctx.font = '12px sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(s.over ? 'the fair has closed' : `SOIL ${soilScore(world.plots)}/5 · ${Math.ceil(DAY_SECONDS - s.dayTime)}s to dawn · ${SEASON_DAYS - s.day} days left`, 640, 70);
+  // The day/night chip rides the soil line, so every shot says DAY or
+  // NIGHT in plain words next to the seconds-to-dawn.
+  ctx.fillText(s.over ? 'the fair has closed' : `SOIL ${soilScore(world.plots)}/5 · ${Math.ceil(DAY_SECONDS - s.dayTime)}s to dawn · ${SEASON_DAYS - s.day} days left · ${dayPhaseLabel(s)}`, 640, 70);
   // The Hollow Bank's box, between the clock and the purse.
   drawBankBox(ctx, world);
   // Coins + dollars: the purse in coin on top, the cash in hand below it —
@@ -2202,19 +2314,129 @@ function drawFx(ctx, world) {
 }
 
 /** Draw the whole game. `time` is seconds since the page loaded (for bobbing). */
-export function drawGame(ctx, world, time) {
-  // Meadow backdrop.
+/** The night sky (round 2): a dark blue meadow, a big moon with craters
+ * rising behind Mira's shoulder, stars scattered on the free grass, and
+ * fireflies glowing over the beds. The moon sits in the left column
+ * between Mira's name card (ends y 282) and her head (starts ~y 412) —
+ * the one patch of sky nothing else uses. Stars and fireflies are placed
+ * from bedHash, so the night is the same every render. */
+function drawNightSky(ctx) {
   const grad = ctx.createLinearGradient(0, 0, 0, CANVAS_HEIGHT);
-  grad.addColorStop(0, '#bfe3a0');
-  grad.addColorStop(1, '#8fc47a');
+  grad.addColorStop(0, '#16283f');
+  grad.addColorStop(0.55, '#1e3a56');
+  grad.addColorStop(1, '#2c4a63');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+  // Stars: on the free grass only — left column and bottom strip — never
+  // over the beds, the panel or the top bar.
+  for (let i = 0; i < 46; i += 1) {
+    const h = bedHash(i + 500);
+    const inLeft = (h % 2) === 0;
+    const sx = inLeft ? 8 + (h % 180) : 216 + (h % 640);
+    const sy = inLeft ? 290 + ((h >> 3) % 210) : 522 + ((h >> 3) % 100);
+    const r = 1 + (h % 3) * 0.5;
+    ctx.fillStyle = `rgba(255,255,255,${0.35 + (h % 5) * 0.12})`;
+    ctx.beginPath();
+    ctx.arc(sx, sy, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // The moon, big and pale, with craters and a halo, behind Mira.
+  const mx = 104;
+  const my = 348;
+  const halo = ctx.createRadialGradient(mx, my, 10, mx, my, 62);
+  halo.addColorStop(0, 'rgba(255,244,200,0.35)');
+  halo.addColorStop(1, 'rgba(255,244,200,0)');
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(mx, my, 62, 0, Math.PI * 2);
+  ctx.fill();
+  const moonGrad = ctx.createRadialGradient(mx - 8, my - 9, 4, mx, my, 26);
+  moonGrad.addColorStop(0, '#fffbe8');
+  moonGrad.addColorStop(1, '#e8d9a0');
+  ctx.fillStyle = moonGrad;
+  ctx.beginPath();
+  ctx.arc(mx, my, 26, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(190,170,120,0.5)';
+  for (const [dx, dy, r] of [[-9, -4, 4], [7, 6, 5], [-2, 11, 3], [10, -8, 3]]) {
+    ctx.beginPath();
+    ctx.arc(mx + dx, my + dy, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // One lamp post at the far left of the strip, clear of Mochi (x 150+)
+  // and of the message line above it: a warm head and a pool of light.
+  const lx = 34;
+  const ltop = 556;
+  ctx.strokeStyle = '#2e2118';
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(lx, 626);
+  ctx.lineTo(lx, ltop + 12);
+  ctx.stroke();
+  const pool = ctx.createRadialGradient(lx, 622, 4, lx, 622, 52);
+  pool.addColorStop(0, 'rgba(255,214,120,0.4)');
+  pool.addColorStop(1, 'rgba(255,214,120,0)');
+  ctx.fillStyle = pool;
+  ctx.beginPath();
+  ctx.arc(lx, 622, 52, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#3d2b1a';
+  ctx.beginPath();
+  ctx.arc(lx, ltop + 8, 9, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#ffd978';
+  ctx.beginPath();
+  ctx.arc(lx, ltop + 8, 6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#fff6df';
+  ctx.beginPath();
+  ctx.arc(lx - 1.5, ltop + 6, 2, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+/** Fireflies over the beds: glowing dots with a halo, placed from bedHash
+ * so the swarm is the same every render — drawn after the plots, so they
+ * float above the garden instead of hiding behind it. */
+function drawFireflies(ctx) {
+  for (let i = 0; i < 10; i += 1) {
+    const h = bedHash(i + 900);
+    const fx = 220 + (h % 620);
+    const fy = 130 + ((h >> 4) % 360);
+    const glow = ctx.createRadialGradient(fx, fy, 1, fx, fy, 12);
+    glow.addColorStop(0, 'rgba(216,247,154,0.9)');
+    glow.addColorStop(1, 'rgba(216,247,154,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(fx, fy, 12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#eaffb0';
+    ctx.beginPath();
+    ctx.arc(fx, fy, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+export function drawGame(ctx, world, time) {
+  // Meadow backdrop — or the night sky, when the dial is in its last
+  // quarter: dark blue, moon, stars, one lamp post, fireflies.
+  const night = isNight(world.season);
+  if (night) {
+    drawNightSky(ctx);
+  } else {
+    const grad = ctx.createLinearGradient(0, 0, 0, CANVAS_HEIGHT);
+    grad.addColorStop(0, '#bfe3a0');
+    grad.addColorStop(1, '#8fc47a');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+  }
 
   drawTopBar(ctx, world);
   drawReceipt(ctx, world);
   const zones = layout(world);
   world.plots.forEach((plot, i) => drawPlot(ctx, world, plot, i, zones.plots[i]));
   drawFx(ctx, world);
+  // Fireflies, at night only, glowing over the beds.
+  if (night) drawFireflies(ctx);
   // Right panel.
   ctx.fillStyle = PANEL_BG;
   roundRect(ctx, PANEL.x, PANEL.y, PANEL.w, PANEL.h, 12);
@@ -2236,8 +2458,9 @@ export function drawGame(ctx, world, time) {
   }
   // Message line on the grass strip at the foot of the beds — near the top
   // of the strip, so Rex's name above his head (y 548) never meets it.
+  // Cream at night, dark by day, so it reads on either sky.
   if (world.messageTime < 6) {
-    ctx.fillStyle = '#2e2118';
+    ctx.fillStyle = night ? '#fff6df' : '#2e2118';
     ctx.font = 'bold 13px sans-serif';
     ctx.textAlign = 'left';
     ctx.fillText(world.message.slice(0, 60), 216, 530);

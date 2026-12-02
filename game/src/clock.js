@@ -76,6 +76,21 @@ export function hoursLeftToday(clock) {
   return Math.max(0, Math.min(23, Math.floor((1 - clock.dayTime / DAY_SECONDS) * 24)));
 }
 
+/** Night is the last quarter of the day dial: the sun is down, the lamps
+ * are lit, and the garden is harvested by moonlight. A day's last quarter
+ * is night in the real game too — the clock is the same dial the player
+ * watches fill, so a night frame is a time of day, not a filter. The
+ * staged shots set dayTime 0.45 (mid-day) except the harvest shot, which
+ * sets 0.88 (night) — see scenes.js. */
+export function isNight(clock) {
+  return clock.dayTime >= DAY_SECONDS * 0.75;
+}
+
+/** "☀ DAY" / "☾ NIGHT" — the HUD's day/night chip, next to the soil line. */
+export function dayPhaseLabel(clock) {
+  return isNight(clock) ? '☾ NIGHT' : '☀ DAY';
+}
+
 /** "MARKET IN 12d 13h": days left, then the hours left in this day. The
  * hours come from the 75-second day dial, so the countdown ticks in real
  * time while the day bar fills. */

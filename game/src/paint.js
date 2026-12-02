@@ -23,7 +23,7 @@
 // in the toolbar, and light-animation particles (splashes, growth stars,
 // harvest sparkles) that the real rules spawn.
 
-import { CANVAS_HEIGHT, CANVAS_WIDTH, DAY_SECONDS, GARDEN, MARKET_DAY, MIRA, PANEL, PLOT_COLS, PLOT_ROWS, RECEIPT, SEASON_DAYS, TOOLBAR, TOOL_CLEAR, TOOL_HARVEST, TOOL_PLANT, TOOL_SPRAY, TOOL_WATER, WEATHER, BED_UPGRADE_COSTS } from './settings.js';
+import { CAL_CELL_GAP, CAL_CELL_W, CANVAS_HEIGHT, CANVAS_WIDTH, DAY_SECONDS, GARDEN, MARKET_DAY, MIRA, PANEL, PANEL_INNER_W, PANEL_INNER_X, PANEL_RIGHT, PLOT_COLS, PLOT_ROWS, RECEIPT, SEASON_DAYS, SELL_BTN_W, TOOLBAR, TOOL_CLEAR, TOOL_HARVEST, TOOL_PLANT, TOOL_SPRAY, TOOL_WATER, WEATHER, BED_UPGRADE_COSTS } from './settings.js';
 import { CROPS, CROP_IDS, growthStage, lockReason, sellPrice, stageName } from './plants.js';
 import { bankSummary, basketValue, fairNote, ledgerExpectedFair, nextJob, usdString } from './ledger.js';
 import { marketCountdown, isMarketDay, seasonForDay, isNight, dayPhaseLabel } from './clock.js';
@@ -62,14 +62,15 @@ export function layout(world) {
     zones.plots.push(plotRect(i % PLOT_COLS, Math.floor(i / PLOT_COLS)));
   }
   // Seed stall rows inside the right panel (button at the row's right end).
+  // Harvest basket rows. Both buttons are one fixed 60px slot, right-aligned
+  // on PANEL_RIGHT — the same right edge as the seed rows and SELL ALL.
   const seedY = PANEL.y + 140;
   CROP_IDS.forEach((id, i) => {
-    zones.seeds.push({ id, x: PANEL.x + 310, y: seedY + i * 23, w: 60, h: 21 });
+    zones.seeds.push({ id, x: PANEL_RIGHT - SELL_BTN_W, y: seedY + i * 23, w: SELL_BTN_W, h: 21 });
   });
-  // Harvest basket rows.
   const harvY = PANEL.y + 320;
   CROP_IDS.forEach((id, i) => {
-    zones.harvest.push({ id, x: PANEL.x + 310, y: harvY + i * 17, w: 60, h: 15 });
+    zones.harvest.push({ id, x: PANEL_RIGHT - SELL_BTN_W, y: harvY + i * 17, w: SELL_BTN_W, h: 15 });
   });
   // Tool belt at the bottom (five tools now: the spray bottle joins them).
   const tools = [TOOL_PLANT, TOOL_WATER, TOOL_HARVEST, TOOL_CLEAR, TOOL_SPRAY];
@@ -78,7 +79,11 @@ export function layout(world) {
   });
   zones.upgradeBed = { x: 684, y: TOOLBAR.y + 6, w: 132, h: 46 };
   zones.endDay = { x: 824, y: TOOLBAR.y + 6, w: 140, h: 46 };
-  zones.sellAll = { x: PANEL.x + 250, y: PANEL.y + 296, w: 120, h: 24 };
+  // SELL ALL: right edge on PANEL_RIGHT, top at PANEL.y + 300 — the last
+  // seed row ends at PANEL.y + 299, so the button clears it instead of
+  // painting over its bottom 3px (round 2's overlap), and its bottom meets
+  // the first harvest row's Sell slot exactly at PANEL.y + 320.
+  zones.sellAll = { x: PANEL_RIGHT - 120, y: PANEL.y + 300, w: 120, h: 20 };
   // SELL ALL inside the Season Ledger's footer (drawLedger draws the same
   // rect: ledger x0 90, w 1100, footY = y0 64 + 140 + 11 rows of 30 + 8, the
   // button 108 below the foot and 178 in from the ledger's right edge). The
@@ -1927,18 +1932,22 @@ function drawReceipt(ctx, world) {
 }
 
 function drawCalendar(ctx, world) {
-  const x0 = PANEL.x + 14;
+  const x0 = PANEL_INNER_X;
   const y0 = PANEL.y + 24;
   ctx.fillStyle = INK;
   ctx.font = 'bold 14px sans-serif';
   ctx.textAlign = 'left';
   ctx.fillText('📅 SEASON CALENDAR — 21 DAYS', x0, PANEL.y + 16);
-  const cw = 50;
+  // Seven cells, one shared inner column: 7×48 + 6×3 = 354, centred in the
+  // 356px column (1px to spare each side) — the round-2 grid was 368px and
+  // jutted 12px past every row below it.
+  const cw = CAL_CELL_W;
   const ch = 20;
+  const calX = x0 + Math.floor((PANEL_INNER_W - (7 * cw + 6 * CAL_CELL_GAP)) / 2);
   for (let d = 1; d <= SEASON_DAYS; d += 1) {
     const col = (d - 1) % 7;
     const row = Math.floor((d - 1) / 7);
-    const x = x0 + col * (cw + 3);
+    const x = calX + col * (cw + CAL_CELL_GAP);
     const y = y0 + row * (ch + 3);
     const past = d < world.season.day;
     const today = d === world.season.day && !world.season.over;
@@ -1965,11 +1974,13 @@ function drawCalendar(ctx, world) {
   ctx.font = '12px sans-serif';
   ctx.textAlign = 'left';
   ctx.fillText('★ Day 21 = Market Fair (sell x1.5) · gold = today', x0, y0 + 3 * 23 + 6);
-  ctx.fillText('SPRING ×1.5 d1–7 · SUMMER ×1.0 d8–14 · AUTUMN ×0.7 d15–21', x0, y0 + 3 * 23 + 20);
+  // Measured 343px at 12px — inside the 356px column. The round-2 wording
+  // with "d1–7" ran 363px, 7px past the column's right edge.
+  ctx.fillText('SPRING ×1.5 1–7 · SUMMER ×1.0 8–14 · AUTUMN ×0.7 15–21', x0, y0 + 3 * 23 + 20);
 }
 
 function drawSeeds(ctx, world, zones) {
-  const x0 = PANEL.x + 14;
+  const x0 = PANEL_INNER_X;
   const y0 = PANEL.y + 128;
   ctx.fillStyle = INK;
   ctx.font = 'bold 14px sans-serif';
@@ -1982,7 +1993,10 @@ function drawSeeds(ctx, world, zones) {
     const selected = world.selectedSeed === id;
     const locked = lockReason(id, world.season.day);
     ctx.fillStyle = selected ? '#ffe9a8' : '#f3e7c8';
-    roundRect(ctx, x0, y, 356, 21, 6);
+    // One shared column: the row spans the full inner width, so its right
+    // edge is PANEL_RIGHT — the same edge as the Buy buttons and the
+    // calendar grid above it.
+    roundRect(ctx, x0, y, PANEL_INNER_W, 21, 6);
     ctx.fill();
     ctx.fillStyle = crop.ripe;
     ctx.beginPath();
@@ -1992,7 +2006,8 @@ function drawSeeds(ctx, world, zones) {
     ctx.textAlign = 'left';
     ctx.fillText(`${crop.name} — ${crop.days}d · sells ${crop.sell}c`, x0 + 28, y + 15);
     if (locked) {
-      // Short lock tag: the row is only 356px wide and the count sits at +292.
+      // Short lock tag: the longest name ends ~9px before this column, and
+      // the tag ends ~14px before the count — measured, not eyeballed.
       const lockTag = id === 'squash' ? '🔒 AUTUMN' : `🔒 DAY ${crop.unlockDay}`;
       ctx.fillStyle = '#b3261e';
       ctx.font = 'bold 10px sans-serif';
@@ -2001,7 +2016,7 @@ function drawSeeds(ctx, world, zones) {
     }
     ctx.textAlign = 'right';
     ctx.fillStyle = INK;
-    ctx.fillText(`x${world.seeds[id] || 0}`, x0 + 292, y + 15);
+    ctx.fillText(`x${world.seeds[id] || 0}`, PANEL_RIGHT - 64, y + 15);
     const zone = zones.seeds[i];
     ctx.fillStyle = locked ? '#9a8a72' : world.coins >= crop.seedCost ? '#2f6b2a' : '#9a8a72';
     roundRect(ctx, zone.x, zone.y, zone.w, zone.h, 5);
@@ -2015,7 +2030,7 @@ function drawSeeds(ctx, world, zones) {
 }
 
 function drawHarvest(ctx, world, zones) {
-  const x0 = PANEL.x + 14;
+  const x0 = PANEL_INNER_X;
   const y0 = PANEL.y + 308;
   const market = isMarketDay(world.season);
   ctx.fillStyle = INK;
@@ -2029,19 +2044,23 @@ function drawHarvest(ctx, world, zones) {
     ctx.fillStyle = INK;
     ctx.textAlign = 'left';
     ctx.fillText(`${crop.name}`, x0, y + 11);
+    // Count right-aligned on a fixed column: 46px of gutter to the Sell slot.
     ctx.textAlign = 'right';
-    ctx.fillText(`x${world.harvest[id] || 0} · ${sellPrice(crop, market)}c each`, x0 + 250, y + 11);
-    if ((world.harvest[id] || 0) > 0) {
-      const zone = zones.harvest[i];
-      ctx.fillStyle = '#c96f4a';
-      roundRect(ctx, zone.x, zone.y, zone.w, zone.h, 4);
-      ctx.fill();
-      ctx.fillStyle = '#fff';
-      ctx.font = 'bold 11px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('Sell', zone.x + zone.w / 2, zone.y + 12);
-      ctx.font = '11px sans-serif';
-    }
+    ctx.fillText(`x${world.harvest[id] || 0} · ${sellPrice(crop, market)}c each`, PANEL_RIGHT - SELL_BTN_W - 46, y + 11);
+    // Every row draws its Sell slot in the same column. A row with nothing
+    // in the basket gets the slot greyed (the game's own locked colour) —
+    // the round-2 rows with x0 drew nothing, leaving two holes in the right
+    // column. Clicking a greyed slot is a no-op: sellOne returns 0 at x0.
+    const zone = zones.harvest[i];
+    const has = (world.harvest[id] || 0) > 0;
+    ctx.fillStyle = has ? '#c96f4a' : '#9a8a72';
+    roundRect(ctx, zone.x, zone.y, zone.w, zone.h, 4);
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('Sell', zone.x + zone.w / 2, zone.y + 12);
+    ctx.font = '11px sans-serif';
   });
   // Ledger line.
   const l = world.ledger;
@@ -2066,7 +2085,7 @@ function drawHarvest(ctx, world, zones) {
   ctx.fillStyle = '#fff';
   ctx.font = 'bold 13px sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('SELL ALL', za.x + za.w / 2, za.y + 18);
+  ctx.fillText('SELL ALL', za.x + za.w / 2, za.y + 15);
 }
 
 function drawToolbar(ctx, world, zones) {

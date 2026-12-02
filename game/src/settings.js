@@ -26,6 +26,23 @@ export const PLOT_COUNT = PLOT_COLS * PLOT_ROWS;
 // The six columns end at x 860, twelve clear pixels before the right panel.
 export const GARDEN = { x: 208, y: 112, plotW: 102, plotH: 94, gapX: 8, gapY: 8 };
 export const PANEL = { x: 872, y: 112, w: 384, h: 504 };
+// Right-panel grid (round 3, measured on the round-2 market shot): every
+// element in the panel shares ONE inner column — left edge PANEL_INNER_X,
+// right edge PANEL_RIGHT — so no section juts past another. Before this,
+// the calendar was 368px wide (right edge 1254) while seed rows, Buy/Sell
+// buttons and SELL ALL all ended at 1242, and the season note line ran
+// 363px, 7px past the column. paint.js and layout() both build from these.
+export const PANEL_PAD = 14;
+export const PANEL_INNER_X = PANEL.x + PANEL_PAD;
+export const PANEL_INNER_W = PANEL.w - PANEL_PAD * 2;
+export const PANEL_RIGHT = PANEL.x + PANEL.w - PANEL_PAD;
+// The calendar's 7 cells fit the inner column exactly: 7×48 + 6×3 = 354,
+// centred with 1px to spare each side. Every Buy/Sell button is one fixed
+// 60px slot, right-aligned on PANEL_RIGHT — a row with nothing to sell
+// still draws its slot, greyed, so the column never has holes.
+export const CAL_CELL_W = 48;
+export const CAL_CELL_GAP = 3;
+export const SELL_BTN_W = 60;
 export const TOPBAR = { h: 80 };
 export const RECEIPT = { y: 82, h: 26 };
 export const TOOLBAR = { y: 632, h: 72 };

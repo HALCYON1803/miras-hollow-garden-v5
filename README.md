@@ -84,6 +84,22 @@ every ripe bed, marked with a gold ✦.
   his eyes are huge, his muzzle is bigger with a shiny nose and a pink
   tongue out, and his tail is thick with a white tip.
 
+- **Polish round 3 (same repo, 02/12 — the user cropped the market shot's
+  right panel and called out the unevenness, rightly: the parent had
+  approved the shots without zooming into the panel)**: the panel now has
+  ONE measured inner column — left edge 886, right edge 1242 — shared by
+  the calendar, the seed rows, the Buy/Sell buttons and SELL ALL, built
+  from constants in settings.js, not eyeballed per section. Measured on
+  the round-2 shot: the calendar was 368px wide and jutted 12px past
+  everything below it (now 7×48 + 6×3 = 354, centred); the season note
+  line ran 363px, 7px past the column (now "SPRING ×1.5 1–7 · SUMMER ×1.0
+  8–14 · AUTUMN ×0.7 15–21", 343px); the harvest rows with x0 stock drew
+  no Sell button, leaving two holes in the right column (now every row
+  draws its slot, greyed when empty — clicking it is a no-op, sellOne
+  returns 0 at x0); and SELL ALL painted over the last seed row's bottom
+  3px (now it starts at PANEL.y + 300, clear of the row that ends at
+  +299). All numbers are unchanged — same coins, USD, grades, ledger.
+
 ## What changed in V4 (vs V3)
 
 - **Fix, blind-compare round (02/12)**: all three judges picked V4 but

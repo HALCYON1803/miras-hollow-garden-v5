@@ -92,19 +92,11 @@ export const GROWTH_MOISTURE_MIN = 30;
 export const WILT_MOISTURE = 15;
 export const WILT_DAYS = 2;
 
-// Lucky wheel modal: it opens over the garden's right-centre in the market
-// shot, where the beds are empty or pea (the fair's wheel, at the fair).
-// x 536..864 clears the right panel (starts 872) and the ripe beds on the
-// left (Ember Pepper #7, Hollow Carrot #15 and #19 all end by x 530); y
-// 206..516 starts exactly on row 0's bottom edge, so the row-0 beds
-// (Moonmelon #4, Sprout Pea #5, the ripe bed #6) stay fully visible, and
-// the bottom clears the message line (y 530), Rex's name (y 548) and the
-// toolbar (y 632). The pea seedlings it covers (#10/#12/#17/#22) still
-// show at bed #5 and in the cover and harvest shots, so all seven
-// seedlings stay visible somewhere.
-export const WHEEL_MODAL = { x: 536, y: 206, w: 328, h: 310 };
-export const WHEEL_CENTER = { x: 700, y: 340 };
-export const WHEEL_RADIUS = 72;
+// Round 6 (02/12): the lucky wheel is GONE — the user asked to drop it
+// ("Thôi bỏ vòng quay thưởng checkin thôi"), keeping only the daily
+// check-in. The wheel modal used to open over the garden's right-centre
+// in the market shot; it covered 6-8 of the 24 beds, so it is removed
+// outright, not shrunk: no modal constants, no segments, no spin rule.
 export const BED_UPGRADE_COSTS = [40, 80];
 export const BED_LEVEL_GROWTH = [1, 1.25, 1.5];
 
@@ -140,25 +132,8 @@ export const CASHOUT_USD_CENTS = 100;
 export const CHECKIN_LADDER = [5, 8, 10, 12, 15, 20, 30];
 export const CHECKIN_CYCLE = 7;
 
-// Lucky wheel: eight segments on a wheel at the fair. One free spin a day —
-// the rule is printed on the wheel itself, so nobody has to guess. Seven
-// segments pay coin, one pays a free seed (the day's crop by rotation);
-// the jackpot +50c is the only big number on the wheel, and the mean spin
-// is worth about 18c, so the wheel is a treat, not a second economy. The
-// day's winning segment is fixed by a hash of the run's seed and the day,
-// never by chance at runtime, so the same seed always spins the same prize.
-export const WHEEL_SEGMENTS = [
-  { label: '+5c', coins: 5 },
-  { label: '+10c', coins: 10 },
-  { label: '+15c', coins: 15 },
-  { label: 'SEED', coins: 0, seed: true },
-  { label: '+20c', coins: 20 },
-  { label: '+25c', coins: 25 },
-  { label: '+10c', coins: 10 },
-  { label: '+50c', coins: 50 },
-];
-export const WHEEL_FREE_SPINS_PER_DAY = 1;
-
+// (Round 6: the lucky wheel's segments and free-spin rule lived here;
+// removed with the wheel — see the note above BED_UPGRADE_COSTS.)
 export const WEATHER = {
   sunny: { label: 'Sunny', dry: 34, growth: 1.0, color: '#f2b705' },
   cloudy: { label: 'Cloudy', dry: 20, growth: 0.85, color: '#8fa3b8' },

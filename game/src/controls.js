@@ -10,19 +10,16 @@
 // toolbar's UPGRADE button does the bed upgrade by click. Seven crops now,
 // so the number keys run 1-7. The Hollow Bank stays on B (bank 100c) and X
 // (withdraw the whole stake, forfeiting the pending interest).
-// V5 adds the morning rituals: G claims the daily check-in (a 7-day
-// ladder, one claim a day — the claim itself refuses a second), F opens
-// the lucky wheel (one free spin a day, eight segments, jackpot +50c).
-// The wheel is the topmost modal, so its SPIN button spins first and any
-// other click while it is open closes it; the ledger's check-in strip
-// claims when clicked and leaves the ledger open, so the claimed box shows
-// at once. L closes the wheel before opening the ledger, so the ledger is
-// never hidden under the wheel.
+// V5 adds the morning ritual: G claims the daily check-in (a 7-day
+// ladder, one claim a day — the claim itself refuses a second). (Round 6:
+// F used to open the lucky wheel; the wheel is gone, so F does nothing
+// now.) The ledger's check-in strip claims when clicked and leaves the
+// ledger open, so the claimed box shows at once.
 
 import { CROP_IDS } from './plants.js';
 import { TOOL_CLEAR, TOOL_HARVEST, TOOL_PLANT, TOOL_SPRAY, TOOL_WATER } from './settings.js';
 import { layout, plotIndexAt } from './paint.js';
-import { buySeedFor, cashOutFor, claimCheckin, clearAt, depositBank, endDayNow, harvestAt, plantAt, resetWorld, sellAllFor, sellOneFor, spinWheel, sprayAt, upgradeBed, upgradeCan, useToolAt, waterAt, withdrawBank } from './garden.js';
+import { buySeedFor, cashOutFor, claimCheckin, clearAt, depositBank, endDayNow, harvestAt, plantAt, resetWorld, sellAllFor, sellOneFor, sprayAt, upgradeBed, upgradeCan, useToolAt, waterAt, withdrawBank } from './garden.js';
 
 function inRect(x, y, r) {
   return r && x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
@@ -30,17 +27,8 @@ function inRect(x, y, r) {
 
 export function handleClick(world, x, y) {
   const zones = layout(world);
-  // The wheel is the topmost modal: its SPIN button spins (and leaves the
-  // wheel open, so the win shows at once); any other click while it is
-  // open closes it — the garden underneath is not clickable through a modal.
-  if (world.wheelOpen && inRect(x, y, zones.wheelSpin)) {
-    spinWheel(world);
-    return true;
-  }
-  if (world.wheelOpen) {
-    world.wheelOpen = false;
-    return true;
-  }
+  // (Round 6: the wheel modal's click branch lived here — its SPIN button
+  // spun first, any other click closed it. Removed with the wheel.)
   // The ledger covers the screen: any click closes it first — except a
   // click on the ledger's own SELL ALL button, which sells (and leaves the
   // ledger open, so the sale's new numbers show at once), and a click on
@@ -128,25 +116,13 @@ export function handleKey(world, key) {
     return true;
   }
   if (k === 'l') {
-    // Opening the ledger while the wheel is open would hide it under the
-    // wheel (the wheel draws last) — close the wheel first.
-    if (world.wheelOpen) world.wheelOpen = false;
     world.ledgerOpen = !world.ledgerOpen;
     return true;
   }
   // Round 5: G claims the daily check-in (one a day — the claim itself
-  // refuses a second), F opens the lucky wheel (and closes the ledger, so
-  // the wheel is visible when it opens).
+  // refuses a second). (Round 6: F used to open the lucky wheel; removed
+  // with the wheel.)
   if (k === 'g') { claimCheckin(world); return true; }
-  if (k === 'f') {
-    if (world.wheelOpen) {
-      world.wheelOpen = false;
-    } else {
-      world.ledgerOpen = false;
-      world.wheelOpen = true;
-    }
-    return true;
-  }
   if (world.season.over) return false;
   // Number keys 1-7 pick a seed (and the planting tool). The tools live on
   // letter keys, so no key means two things at once. Seven crops now, so

@@ -1,27 +1,21 @@
 // Mira's Hollow V5 — hand-in program (Node 22, standard library only).
-// POLISH ROUND 5 (V5, 02/12, same repo — the user asked after seeing the
-// round-4 shots: "Thêm thưởng checkin và vòng quay nhận thưởng"): (1) a
-// DAILY CHECK-IN — a 7-day ladder, 5c/8c/10c/12c/15c/20c/30c (100c a
-// cycle), one claim a day (G, or click the strip), a streak counter, and a
-// claimed state for today; the strip lives inside the Season Ledger, its
-// seven boxes gold when claimed, today outlined, and the claimed reward is
-// counted in the ledger. (2) a LUCKY WHEEL — eight segments (+5c/+10c/
-// +15c/SEED/+20c/+25c/+10c/+50c jackpot), one free spin a day (F, or the
-// SPIN button), the day's prize fixed by a hash of the seed and the day so
-// the same seed always spins the same prize; the wheel opens as a modal
-// over the garden in the market shot, its winning segment ringed in gold
-// under the pointer, the win counted in the ledger. Both systems are real
-// rules in garden.js (claimCheckin/spinWheel), not pictures: their coins
-// count toward the day's earnings and the ledger's earned total, so every
-// coin in the purse is still accounted for. Post-judging fixes (same
-// session, from the three blind-compare judges' findings): the wheel modal
-// carries a SECOND sub-line with the check-in total, so the market shot is
-// self-contained (the wheel is r 72 now, so the result line, both
-// sub-lines and the SPIN button all fit); the winning wedge is outlined in
-// gold on all three sides, not just its rim, so with two +10c segments the
-// pointer + outline + result line leave no doubt which one won; and the
-// ledger keeps all eleven rows (pitch 26px, bands 24px) — no row is lost
-// to the strip, and every round-4 spacing gap stays ≥6px.
+// POLISH ROUND 6 (V5, 02/12, same repo — the user saw the round-5 market
+// shot and asked about the wheel first ("Ủa z nó lấy hết slot khu vườn
+// luôn à"), then decided: "Thôi bỏ vòng quay thưởng checkin thôi"): the
+// LUCKY WHEEL is REMOVED outright — no modal over the garden, no wheel
+// rule in garden.js (spinWheel/wheelResultForDay gone), no wheel line in
+// the ledger or the check-in strip, no "F wheel" hint in the toolbar, no
+// wheel constants in settings.js. The market shot shows all 24 beds again.
+// The DAILY CHECK-IN stays, untouched: the 7-day ladder, 5c/8c/10c/12c/
+// 15c/20c/30c (100c a cycle), one claim a day (G, or click the strip), a
+// streak counter, a claimed state for today, the strip inside the Season
+// Ledger. The purses fall by the wheel's winnings (160c/265c/270c/390c
+// across the four shots in round 5) plus whatever the autopilot spends
+// differently with a smaller purse — the identity
+// coins + staked + spent + cashedOut = 150 + earned still holds exactly
+// in every shot, USD unchanged, planted/watered/harvested/sold unchanged. Round 5's blind-compare fixes still stand where they do not
+// touch the wheel: the ledger keeps all eleven rows (pitch 26px, bands
+// 24px), and every round-4 spacing gap stays ≥6px.
 // POLISH (V5, 02/12, same repo — the user reviewed the V5 shots and asked
 // for five things before tonight's review): (1) the seedlings are redrawn
 // BIGGER and more lifelike — 38-48px tall on a 94px bed, soil shadow and

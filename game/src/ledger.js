@@ -23,6 +23,11 @@ export function freshLedger() {
     usdEarnedCents: 0, // dollars earned by cashing out, in cents
     rexChases: 0, // pests Rex the guard dog chased off
     rexBarks: 0, // pest warnings Rex barked at
+    checkinEarned: 0, // coins from the daily check-in ladder, all season
+    checkinClaims: 0, // mornings Mira checked in (one claim a day, at most)
+    wheelEarned: 0, // coins the lucky wheel paid, all season
+    wheelSpins: 0, // free spins taken (one a day, at most)
+    wheelSeeds: 0, // free seeds the wheel paid (the SEED segment)
   };
 }
 
@@ -156,6 +161,23 @@ export function ledgerExpectedFair(world) {
 }
 
 // ---- the day grade: one letter, one line ---------------------------------
+
+/** The day grade: one letter, one line. The check-in and the wheel pay in
+ * coins, so their rewards count toward the day's earnings (and so toward
+ * its grade) exactly like a sale — a morning's hello is a morning's work. */
+export function rewardsSummary(world) {
+  const l = world.ledger;
+  const c = world.checkin;
+  const w = world.wheel;
+  return {
+    checkinLine: c.lastDay > 0
+      ? `CHECK-IN — Day ${((c.lastDay - 1) % 7) + 1} of 7 · streak ${c.streak} · claimed ${l.checkinClaims} mornings · +${l.checkinEarned}c in all`
+      : 'CHECK-IN — no morning claimed yet. Press G — the ladder pays 5c, 8c, 10c, 12c, 15c, 20c, 30c across seven days.',
+    wheelLine: w.spins > 0
+      ? `LUCKY WHEEL — ${w.spins} free spin${w.spins === 1 ? '' : 's'} · +${l.wheelEarned}c won · ${l.wheelSeeds} free seed${l.wheelSeeds === 1 ? '' : 's'}`
+      : 'LUCKY WHEEL — no spin yet. Press F — one free spin a day, eight segments, jackpot +50c.',
+  };
+}
 
 /** Grade the day just ended from what the gardener did in it. Bank interest
  * settled at the dawn counts through stats.earned, like a sale. Upgrades and

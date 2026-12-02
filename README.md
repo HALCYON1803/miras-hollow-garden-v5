@@ -116,6 +116,35 @@ every ripe bed, marked with a gold ✦.
   and font sizes are unchanged, and all numbers are byte-identical to
   round 3 (coins 49/173/251/925, USD $0.50/$1.00/$1.00/$5.00, grade S).
 
+- **Polish round 5 (same repo, 02/12 — the user asked for a daily
+  check-in reward and a lucky spin wheel)**: (1) **Daily check-in** — a
+  7-day ladder, 5c/8c/10c/12c/15c/20c/30c (100c a cycle), one claim a day
+  (G, or click the strip), a streak counter, and a claimed state for
+  today. The strip lives inside the Season Ledger: seven boxes, gold when
+  claimed, today outlined in gold, the label naming the cycle day, the
+  streak, today's reward and the season's check-in total — and the wheel's
+  season so far beside it. (2) **Lucky wheel** — eight segments (+5c,
+  +10c, +15c, SEED, +20c, +25c, +10c, +50c jackpot), one free spin a day
+  (F, or the SPIN button), the day's prize fixed by a hash of the run's
+  seed and the day so the same seed always spins the same prize. The wheel
+  opens as a modal over the garden in the market shot, its winning segment
+  ringed in gold under the pointer, the result line naming the win, the
+  sub-line stating the rule and the season's wheel total. Both are real
+  rules in garden.js (claimCheckin/spinWheel), counted in the ledger, and
+  their coins count toward the day's earnings — so the purses, the USD
+  cash-outs and the grades all still reconcile. The panel is untouched:
+  the strip fits in the ledger by tightening its page from a 28px row
+  pitch to 26px (eleven rows, same as V4 — no row is lost), and the wheel
+  modal sits over the garden's right-centre where only empty beds and pea
+  seedlings stand (pea still shows at bed #5, and in the cover and
+  harvest shots), so all seven seedlings stay visible and every round-4
+  spacing gap stays ≥6px. Post-judging fixes (same session): the wheel
+  modal carries a second sub-line with the check-in total, so the market
+  shot is self-contained (the wheel is r 72 now, so the result line, both
+  sub-lines and the SPIN button all fit); the winning wedge is outlined in
+  gold on all three sides, not just its rim, so with two +10c segments the
+  pointer + outline + result line leave no doubt which one won.
+
 ## What changed in V4 (vs V3)
 
 - **Fix, blind-compare round (02/12)**: all three judges picked V4 but

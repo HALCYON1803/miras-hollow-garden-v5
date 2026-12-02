@@ -10,11 +10,19 @@
 // toolbar's UPGRADE button does the bed upgrade by click. Seven crops now,
 // so the number keys run 1-7. The Hollow Bank stays on B (bank 100c) and X
 // (withdraw the whole stake, forfeiting the pending interest).
+// V5 adds the morning rituals: G claims the daily check-in (a 7-day
+// ladder, one claim a day — the claim itself refuses a second), F opens
+// the lucky wheel (one free spin a day, eight segments, jackpot +50c).
+// The wheel is the topmost modal, so its SPIN button spins first and any
+// other click while it is open closes it; the ledger's check-in strip
+// claims when clicked and leaves the ledger open, so the claimed box shows
+// at once. L closes the wheel before opening the ledger, so the ledger is
+// never hidden under the wheel.
 
 import { CROP_IDS } from './plants.js';
 import { TOOL_CLEAR, TOOL_HARVEST, TOOL_PLANT, TOOL_SPRAY, TOOL_WATER } from './settings.js';
 import { layout, plotIndexAt } from './paint.js';
-import { buySeedFor, cashOutFor, clearAt, depositBank, endDayNow, harvestAt, plantAt, resetWorld, sellAllFor, sellOneFor, sprayAt, upgradeBed, upgradeCan, useToolAt, waterAt, withdrawBank } from './garden.js';
+import { buySeedFor, cashOutFor, claimCheckin, clearAt, depositBank, endDayNow, harvestAt, plantAt, resetWorld, sellAllFor, sellOneFor, spinWheel, sprayAt, upgradeBed, upgradeCan, useToolAt, waterAt, withdrawBank } from './garden.js';
 
 function inRect(x, y, r) {
   return r && x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
@@ -22,11 +30,28 @@ function inRect(x, y, r) {
 
 export function handleClick(world, x, y) {
   const zones = layout(world);
+  // The wheel is the topmost modal: its SPIN button spins (and leaves the
+  // wheel open, so the win shows at once); any other click while it is
+  // open closes it — the garden underneath is not clickable through a modal.
+  if (world.wheelOpen && inRect(x, y, zones.wheelSpin)) {
+    spinWheel(world);
+    return true;
+  }
+  if (world.wheelOpen) {
+    world.wheelOpen = false;
+    return true;
+  }
   // The ledger covers the screen: any click closes it first — except a
   // click on the ledger's own SELL ALL button, which sells (and leaves the
-  // ledger open, so the sale's new numbers show at once).
+  // ledger open, so the sale's new numbers show at once), and a click on
+  // the daily check-in strip, which claims today's reward (and leaves the
+  // ledger open, so the claimed box shows at once).
   if (world.ledgerOpen && inRect(x, y, zones.ledgerSellAll)) {
     sellAllFor(world);
+    return true;
+  }
+  if (world.ledgerOpen && inRect(x, y, zones.checkin)) {
+    claimCheckin(world);
     return true;
   }
   if (world.ledgerOpen) {
@@ -103,7 +128,23 @@ export function handleKey(world, key) {
     return true;
   }
   if (k === 'l') {
+    // Opening the ledger while the wheel is open would hide it under the
+    // wheel (the wheel draws last) — close the wheel first.
+    if (world.wheelOpen) world.wheelOpen = false;
     world.ledgerOpen = !world.ledgerOpen;
+    return true;
+  }
+  // Round 5: G claims the daily check-in (one a day — the claim itself
+  // refuses a second), F opens the lucky wheel (and closes the ledger, so
+  // the wheel is visible when it opens).
+  if (k === 'g') { claimCheckin(world); return true; }
+  if (k === 'f') {
+    if (world.wheelOpen) {
+      world.wheelOpen = false;
+    } else {
+      world.ledgerOpen = false;
+      world.wheelOpen = true;
+    }
     return true;
   }
   if (world.season.over) return false;

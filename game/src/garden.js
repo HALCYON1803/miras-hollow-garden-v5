@@ -15,8 +15,8 @@
 // curled on an empty bed, and on the mornings she is awake she chases one
 // pest clean off the garden, counted in the ledger and the receipt.
 
-import { CROPS, growthStage, lockReason, plantable, stageName } from './plants.js';
-import { BED_UPGRADE_COSTS, CAN_UPGRADE_COSTS, CASHOUT_CHUNK, CASHOUT_USD_CENTS, DAY_SECONDS, PLOT_COLS, PLOT_COUNT, SPRAY_COST, START_COINS, START_SEEDS, TOOL_CLEAR, TOOL_HARVEST, TOOL_PLANT, TOOL_SPRAY, TOOL_WATER, WATER_ADD, WATER_ADD_LV2 } from './settings.js';
+import { CROPS, CROP_IDS, growthStage, lockReason, plantable, stageName } from './plants.js';
+import { BED_UPGRADE_COSTS, CAN_UPGRADE_COSTS, CASHOUT_CHUNK, CASHOUT_USD_CENTS, CHECKIN_CYCLE, CHECKIN_LADDER, DAY_SECONDS, PLOT_COLS, PLOT_COUNT, SPRAY_COST, START_COINS, START_SEEDS, TOOL_CLEAR, TOOL_HARVEST, TOOL_PLANT, TOOL_SPRAY, TOOL_WATER, WATER_ADD, WATER_ADD_LV2, WHEEL_FREE_SPINS_PER_DAY, WHEEL_SEGMENTS } from './settings.js';
 import { dryBed, freshSoil, growthRate, waterBed } from './soil.js';
 import { endDay, freshClock, isMarketDay, seasonForDay, tickClock, weatherForDay } from './clock.js';
 import { dawnPests, pestOnPlot, rollPestCalendar, sprayPlot } from './pests.js';
@@ -120,6 +120,100 @@ export function cashOutFor(world) {
     return 0;
   }
   return cashOut(world, CASHOUT_CHUNK);
+}
+
+// ---- DAILY CHECK-IN: a small hello, every morning ------------------------
+// The ladder repeats every seven days: 5, 8, 10, 12, 15, 20, 30 — 100c a
+// cycle, about one good basket over three faithful weeks. One claim a day,
+// never more: the second press on the same day answers with the streak
+// instead of paying twice. The streak counts consecutive mornings claimed;
+// a missed day (never, in a staged run) restarts it at 1. The reward counts
+// toward the day's earnings and the ledger's earned total, exactly like a
+// sale, so every coin in the purse is still accounted for.
+
+/** Today's rung of the ladder: day N claims ladder[(N-1) % 7]. */
+export function checkinRewardForDay(day) {
+  return CHECKIN_LADDER[(day - 1) % CHECKIN_CYCLE];
+}
+
+/** Claim this morning's check-in. Returns the coins paid, or 0 when today
+ * is already claimed. */
+export function claimCheckin(world) {
+  const day = world.season.day;
+  if (world.checkin.lastDay === day) {
+    say(world, `Already checked in today — Day ${((day - 1) % CHECKIN_CYCLE) + 1} of 7, streak ${world.checkin.streak}. Come back tomorrow.`);
+    return 0;
+  }
+  const reward = checkinRewardForDay(day);
+  world.checkin.streak = world.checkin.lastDay === day - 1 ? world.checkin.streak + 1 : 1;
+  world.checkin.lastDay = day;
+  world.coins += reward;
+  world.ledger.earned += reward;
+  world.ledger.checkinEarned += reward;
+  world.ledger.checkinClaims += 1;
+  world.dayStats.earned += reward;
+  say(world, `Checked in — Day ${((day - 1) % CHECKIN_CYCLE) + 1} of 7, streak ${world.checkin.streak}, +${reward}c. The Hollow missed you.`);
+  return reward;
+}
+
+// ---- LUCKY WHEEL: one free spin a day, at the fair -----------------------
+// Eight segments, seven paying coin and one paying a free seed (the day's
+// crop by rotation). The winning segment is fixed by a hash of the run's
+// seed and the day — the same seed always spins the same prize, so a staged
+// frame shows a real spin, not a staged one. One free spin a day, never
+// more: the second spin on the same day answers with the last win instead
+// of paying twice. A coin win counts toward the day's earnings and the
+// ledger's earned total; a seed win joins the pouch and is counted beside
+// it, so the pouch never holds a seed the ledger cannot explain.
+
+function wheelHash(seed, day) {
+  let s = ((seed ^ 0x7e57) + day * 2654435761) >>> 0;
+  s = (s * 1664525 + 1013904223) >>> 0;
+  return s;
+}
+
+/** Today's winning segment, fixed by the run's seed and the day. */
+export function wheelResultForDay(seed, day) {
+  return WHEEL_SEGMENTS[wheelHash(seed, day) % WHEEL_SEGMENTS.length];
+}
+
+/** The crop the SEED segment pays today: the day's crop by rotation. */
+export function wheelSeedCropForDay(day) {
+  return CROP_IDS[(day - 1) % CROP_IDS.length];
+}
+
+/** Free spins left today: one a day, none once today is spun. */
+export function wheelSpinsLeft(world) {
+  return world.wheel.lastSpinDay === world.season.day ? 0 : WHEEL_FREE_SPINS_PER_DAY;
+}
+
+/** Take today's free spin. Returns the win ({ label, coins, crop }) or
+ * null when today is already spun. */
+export function spinWheel(world) {
+  const day = world.season.day;
+  if (wheelSpinsLeft(world) <= 0) {
+    say(world, `Already spun today — the wheel paid ${world.wheel.lastWin.label}. One free spin a day; come back tomorrow.`);
+    return null;
+  }
+  const seg = wheelResultForDay(world.seed, day);
+  const win = { day, label: seg.label, coins: seg.coins, crop: null };
+  if (seg.seed) {
+    win.crop = wheelSeedCropForDay(day);
+    world.seeds[win.crop] = (world.seeds[win.crop] || 0) + 1;
+    world.ledger.wheelSeeds += 1;
+    say(world, `The wheel stopped on SEED — a free ${CROPS[win.crop].name} seed joins the pouch!`);
+  } else {
+    world.coins += seg.coins;
+    world.ledger.earned += seg.coins;
+    world.ledger.wheelEarned += seg.coins;
+    world.dayStats.earned += seg.coins;
+    say(world, `The wheel stopped on ${seg.label} — +${seg.coins}c!`);
+  }
+  world.wheel.lastSpinDay = day;
+  world.wheel.lastWin = win;
+  world.wheel.spins += 1;
+  world.ledger.wheelSpins += 1;
+  return win;
 }
 
 /** One dawn's payout: the pending interest compounds into the stake, counts
@@ -250,6 +344,9 @@ export function freshWorld(seed) {
     upgradeTarget: 0, // the bed U upgrades: the last bed clicked
     ledger: freshLedger(),
     bank: freshBank(),
+    checkin: { streak: 0, lastDay: 0 }, // daily check-in: consecutive mornings claimed, last day claimed
+    wheel: { spins: 0, lastSpinDay: 0, lastWin: null }, // lucky wheel: spins taken, last day spun, last win
+    wheelOpen: false, // the wheel modal, open over the garden (F toggles it)
     plantLog: [],
     pestCalendar: rollPestCalendar(seed),
     dayStats: { planted: 0, watered: 0, harvested: 0, sold: 0, earned: 0 },
